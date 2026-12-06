@@ -1,0 +1,102 @@
+{
+  "name": "better-welcome-page",
+  "displayName": "Better Welcome Page",
+  "description": "A workspace dashboard welcome page featuring GitHub Contributions, Source Control, and Todo Tree",
+  "version": "0.0.1",
+  "engines": {
+    "vscode": "^1.80.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "main": "./out/extension.js",
+  "contributes": {
+    "commands": [
+      {
+        "command": "betterWelcome.show",
+        "title": "Show Better Welcome Page"
+      }
+    ],
+    "configuration": {
+      "title": "Better Welcome Page",
+      "properties": {
+        "betterWelcome.openOnStartup": {
+          "type": "string",
+          "enum": [
+            "noWorkspace",
+            "always",
+            "never"
+          ],
+          "enumDescriptions": [
+            "Open automatically only when VS Code starts with no workspace folder open.",
+            "Always open automatically whenever VS Code starts, even if a workspace folder is open.",
+            "Do not open automatically on startup."
+          ],
+          "default": "noWorkspace",
+          "description": "Controls when the Better Welcome Page opens automatically on VS Code startup."
+        },
+        "betterWelcome.fontSize": {
+          "type": "number",
+          "default": 13,
+          "minimum": 10,
+          "maximum": 24,
+          "description": "Base font size in pixels for the Better Welcome Page dashboard."
+        },
+        "betterWelcome.panels.githubContributions": {
+          "type": "boolean",
+          "default": true,
+          "description": "Show the GitHub Contributions panel."
+        },
+        "betterWelcome.panels.sourceControl": {
+          "type": "boolean",
+          "default": true,
+          "description": "Show the Source Control panel."
+        },
+        "betterWelcome.panels.todoTree": {
+          "type": "boolean",
+          "default": true,
+          "description": "Show the Todo Tree panel."
+        },
+        "betterWelcome.todoTree.tags": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [
+            "TODO",
+            "FIXME",
+            "NOTE"
+          ],
+          "description": "List of tags to highlight and search for in Todo Tree (substituted into $TAGS in the regex, and used as sort order when grouping by tag)."
+        },
+        "betterWelcome.todoTree.regex": {
+          "type": "string",
+          "default": "(?://|#|/\\*|^\\s*\\*|<!--|--)\\s*\\b($TAGS)\\b\\s*:?\\s*(.*?)(?:\\*/|-->)?$",
+          "description": "Regular expression used to search for TODO comments. Use $TAGS as a placeholder for betterWelcome.todoTree.tags (similar to Todo Tree)."
+        },
+        "betterWelcome.todoTree.regexCaseSensitive": {
+          "type": "boolean",
+          "default": false,
+          "description": "Whether the Todo Tree search regular expression is case-sensitive."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "vscode:prepublish": "npm run compile",
+    "compile": "npm run compile:ext && npm run compile:webview",
+    "compile:ext": "tsc -p ./",
+    "compile:webview": "tsc -p tsconfig.webview.json",
+    "watch": "tsc -watch -p ./",
+    "package": "vsce package --allow-missing-repository"
+  },
+  "devDependencies": {
+    "@types/node": "^20.0.0",
+    "@types/vscode": "^1.80.0",
+    "@vscode/vsce": "^4.1.1",
+    "typescript": "^5.0.0"
+  }
+}

@@ -1,0 +1,71 @@
+# Better Welcome Page
+
+A custom VS Code workspace dashboard welcome page featuring GitHub Contributions, Source Control, and Todo Tree.
+
+## Features
+
+### Dashboard Overview & UI Controls
+
+- **Quick Actions Header**:
+  - **Refresh**: Manually reloads GitHub contributions, Git status, and Todo items (the dashboard also auto-refreshes on file save, Git state changes, and setting updates).
+  - **New File**: Creates a new untitled file in VS Code.
+  - **Open Folder**: Opens the folder picker to switch or open a workspace.
+
+- **GitHub Contributions**:
+  - Displays your last 52 weeks of GitHub contribution activity as a heatmap with hover tooltips for daily counts.
+  - If you are not signed in, displays a **Connect GitHub** button to authorize your VS Code GitHub session directly.
+
+- **Source Control**:
+  - Displays the current Git branch badge (with ahead/behind sync indicators) alongside **Staged Changes** and **Changes** with status labels (`M`, `U`, `A`, `D`) and `+add / -del` diff stats.
+  - **View Toggle (Tree / List)**: Switch between folder tree and flat list view (saved across sessions).
+  - **Collapse / Expand All**: Collapse or expand all folder and change groups at once.
+  - **Click Actions**: Click a file row to open its Git diff, or click the file icon action to open the file directly.
+
+- **Todo Tree**:
+  - Scans workspace files for comment tags (defaults to `TODO`, `FIXME`, `NOTE`) and displays them with tag icons and line numbers.
+  - **Filter Input**: Type keywords in `Filter TODOs...` to filter matching items in real time.
+  - **Group by Tag**: Toggle between grouping items by tag or by file/folder (saved across sessions).
+  - **View Toggle (Tree / List)**: Switch between folder tree and flat list view (saved across sessions).
+  - **Collapse / Expand All**: Collapse or expand all groups at once.
+  - **Click Action**: Click any item to jump directly to the corresponding file and line.
+
+## Configuration
+
+You can customize the dashboard in VS Code Settings (`Ctrl+,` / `Cmd+,`) under **Better Welcome Page**:
+
+| Setting | Type | Default | Description |
+| --- | --- | --- | --- |
+| `betterWelcome.openOnStartup` | `string` | `"noWorkspace"` | When to open automatically on startup: `"noWorkspace"` (only when no folder is open), `"always"` (whenever VS Code starts), or `"never"`. |
+| `betterWelcome.fontSize` | `number` | `13` | Base font size in pixels (`10`–`24`) for the dashboard. |
+| `betterWelcome.panels.githubContributions` | `boolean` | `true` | Show or hide the GitHub Contributions panel. |
+| `betterWelcome.panels.sourceControl` | `boolean` | `true` | Show or hide the Source Control panel. |
+| `betterWelcome.panels.todoTree` | `boolean` | `true` | Show or hide the Todo Tree panel. |
+| `betterWelcome.todoTree.tags` | `string[]` | `["TODO", "FIXME", "NOTE"]` | Tags to search for and highlight (substituted into `$TAGS` and used as sort order when grouping by tag). |
+| `betterWelcome.todoTree.regex` | `string` | `(?://\|#\|/\*\|^\s*\*\|<!--\|--)\s*\b($TAGS)\b\s*:?\s*(.*?)(?:\*/\|-->)?$` | Regular expression used to scan comments; use `$TAGS` as the placeholder for `betterWelcome.todoTree.tags`. |
+| `betterWelcome.todoTree.regexCaseSensitive` | `boolean` | `false` | Whether the Todo Tree search regex is case-sensitive. |
+
+## Usage
+
+- By default, opens automatically when VS Code starts with no workspace folder open (disables the default startup editor on first run). You can change `betterWelcome.openOnStartup` to `"always"` to open on every startup, or `"never"` to disable auto-open.
+- Open manually anytime via the Command Palette (`Ctrl+Shift+P` / `Cmd+Shift+P`): **Show Better Welcome Page** (`betterWelcome.show`).
+
+## Development
+
+```bash
+npm install
+npm run compile
+```
+
+Press **F5** in VS Code to launch an Extension Development Host window.
+
+### Package as VSIX
+
+```bash
+npm run package
+```
+
+This compiles the extension and generates a `.vsix` file (e.g., `better-welcome-page-0.0.1.vsix`). You can install it in VS Code via **Extensions: Install from VSIX...** in the Command Palette or by running:
+
+```bash
+code --install-extension better-welcome-page-0.0.1.vsix
+```

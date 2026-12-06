@@ -1,0 +1,487 @@
+:root {
+  --bg-primary: var(--vscode-editor-background, #1e1e1e);
+  --bg-card: var(--vscode-sideBar-background, #252526);
+  --bg-hover: var(--vscode-list-hoverBackground, #2a2d2e);
+  --border-color: var(--vscode-panel-border, #3c3c3c);
+  --text-primary: var(--vscode-foreground, #cccccc);
+  --text-secondary: var(--vscode-descriptionForeground, #858585);
+  --accent-color: var(--vscode-textLink-foreground, #3794ff);
+
+  /* VS Code native Git decoration colors */
+  --git-modified: var(--vscode-gitDecoration-modifiedResourceForeground, #e2c08d);
+  --git-untracked: var(--vscode-gitDecoration-untrackedResourceForeground, #73c991);
+  --git-added: var(--vscode-gitDecoration-addedResourceForeground, #81b88b);
+  --git-deleted: var(--vscode-gitDecoration-deletedResourceForeground, #c74e39);
+
+  /* Diff stats & Todo icon colors */
+  --diff-add: #73c991;
+  --diff-del: #f14c4c;
+  --todo-color: #cca700;
+  --fixme-color: #f14c4c;
+  --note-color: #3794ff;
+  --custom-tag-color: #b180d7;
+  --dashboard-font-size: 13px;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html, body {
+  width: 100%;
+  overflow-x: hidden;
+}
+
+body {
+  background-color: var(--bg-primary);
+  color: var(--text-primary);
+  font-family: var(--vscode-font-family, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif);
+  font-size: var(--dashboard-font-size);
+  line-height: 1.4;
+  padding: 24px;
+}
+
+.dashboard {
+  width: 100%;
+  max-width: 820px;
+  min-width: 0;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+/* Header & Quick Actions */
+.header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--border-color);
+}
+
+.header h1 {
+  font-size: calc(var(--dashboard-font-size) + 5px);
+  font-weight: 500;
+}
+
+.header-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.btn {
+  background-color: var(--vscode-button-secondaryBackground, #3a3d41);
+  color: var(--vscode-button-secondaryForeground, #cccccc);
+  border: 1px solid transparent;
+  border-radius: 2px;
+  padding: 4px 10px;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.btn:hover {
+  background-color: var(--vscode-button-secondaryHoverBackground, #45494e);
+}
+
+/* Card Container */
+.card {
+  width: 100%;
+  min-width: 0;
+  background-color: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: 4px;
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.card-contrib {
+  height: 210px;
+}
+
+.card-panel {
+  height: 320px;
+}
+
+.card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+  min-width: 0;
+}
+
+.card-title-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.card-title {
+  font-size: calc(var(--dashboard-font-size) - 2px);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-primary);
+  flex-shrink: 0;
+}
+
+.branch-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 6px;
+  border-radius: 3px;
+  background-color: var(--bg-hover);
+  border: 1px solid var(--border-color);
+  color: var(--text-primary);
+  font-size: 11px;
+  font-family: var(--vscode-editor-font-family, monospace);
+}
+
+.branch-sync {
+  color: var(--text-secondary);
+  font-size: 10px;
+}
+
+.card-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.filter-input {
+  width: 150px;
+  height: 22px;
+  padding: 0 6px;
+  font-size: 11px;
+  color: var(--text-primary);
+  background-color: var(--bg-primary);
+  border: 1px solid var(--border-color);
+  border-radius: 2px;
+  outline: none;
+}
+
+.filter-input:focus {
+  border-color: var(--accent-color);
+}
+
+.filter-input::placeholder {
+  color: var(--text-secondary);
+}
+
+/* View Mode Toggle (Single Cycling Icon Button) */
+.icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  background: transparent;
+  border: none;
+  color: var(--text-secondary);
+  cursor: pointer;
+  border-radius: 3px;
+}
+
+.icon-btn:hover,
+.icon-btn.active {
+  background-color: var(--bg-hover);
+  color: var(--text-primary);
+}
+
+/* 1. Contribution Graph Section */
+.contrib-scroll {
+  flex: 1;
+  min-height: 0;
+  max-width: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding-bottom: 4px;
+}
+
+.contrib-wrapper {
+  display: grid;
+  grid-template-columns: 32px 1fr;
+  grid-template-rows: 18px 1fr;
+  gap: 4px;
+  min-width: 720px;
+}
+
+.months-row {
+  grid-column: 2;
+  position: relative;
+  font-size: 11px;
+  color: var(--text-secondary);
+}
+
+.month-label {
+  position: absolute;
+  top: 0;
+}
+
+.days-col {
+  grid-column: 1;
+  grid-row: 2;
+  display: grid;
+  grid-template-rows: repeat(7, 10px);
+  gap: 3px;
+  font-size: 11px;
+  color: var(--text-secondary);
+  line-height: 10px;
+}
+
+.grid-container {
+  grid-column: 2;
+  grid-row: 2;
+  display: grid;
+  grid-auto-flow: column;
+  grid-template-rows: repeat(7, 10px);
+  gap: 3px;
+}
+
+.day-cell {
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  cursor: pointer;
+}
+
+.day-cell:hover {
+  outline: 1px solid var(--text-secondary);
+}
+
+.level-NONE            { background-color: #2d333b; }
+.level-FIRST_QUARTILE  { background-color: #0e4429; }
+.level-SECOND_QUARTILE { background-color: #006d32; }
+.level-THIRD_QUARTILE  { background-color: #26a641; }
+.level-FOURTH_QUARTILE { background-color: #39d353; }
+
+.contrib-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 10px;
+  font-size: 11px;
+  color: var(--text-secondary);
+}
+
+.legend {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.legend-cell {
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+}
+
+/* Vertical Stack Layout */
+.two-col-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  width: 100%;
+  min-width: 0;
+}
+
+/* VS Code Native Tree / List Rows */
+.vscode-tree {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+  overflow-x: hidden;
+  user-select: none;
+}
+
+.tree-row {
+  display: flex;
+  align-items: center;
+  height: calc(var(--dashboard-font-size) + 9px);
+  min-width: 0;
+  padding-right: 8px;
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.tree-row:hover {
+  background-color: var(--bg-hover);
+}
+
+/* Staged Changes / Changes / Tag Parent Group Header */
+.scm-group-row {
+  display: flex;
+  align-items: center;
+  height: calc(var(--dashboard-font-size) + 9px);
+  padding-left: 2px;
+  padding-right: 8px;
+  cursor: pointer;
+  font-weight: 600;
+  font-size: calc(var(--dashboard-font-size) - 1px);
+  color: var(--text-primary);
+}
+
+.scm-group-row:hover {
+  background-color: var(--bg-hover);
+}
+
+.scm-group-count {
+  margin-left: auto;
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--text-secondary);
+}
+
+.twistie {
+  width: 16px;
+  height: 22px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 10px;
+  color: var(--text-secondary);
+  flex-shrink: 0;
+}
+
+.node-icon {
+  width: 16px;
+  height: 16px;
+  margin-right: 5px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  font-size: 12px;
+}
+
+.node-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin-right: 6px;
+}
+
+.node-subpath {
+  font-size: 11px;
+  color: var(--text-secondary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin-right: 8px;
+}
+
+.row-right {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.row-actions {
+  display: none;
+  align-items: center;
+  gap: 2px;
+  margin-right: 2px;
+}
+
+.tree-row:hover .row-actions {
+  display: inline-flex;
+}
+
+.row-action-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border: none;
+  background: transparent;
+  color: var(--text-secondary);
+  border-radius: 3px;
+  cursor: pointer;
+}
+
+.row-action-btn:hover {
+  background-color: rgba(255, 255, 255, 0.12);
+  color: var(--text-primary);
+}
+
+/* Diff Stat (+n -n) */
+.diff-stats {
+  font-family: var(--vscode-editor-font-family, monospace);
+  font-size: 11px;
+  display: inline-flex;
+  gap: 4px;
+}
+
+.diff-add { color: var(--diff-add); }
+.diff-del { color: var(--diff-del); }
+
+/* Borderless & Background-free Git Status Letters */
+.git-letter {
+  font-family: var(--vscode-editor-font-family, monospace);
+  font-size: 11px;
+  font-weight: 600;
+  width: 12px;
+  text-align: center;
+  background: none;
+  border: none;
+  padding: 0;
+}
+
+.status-M, .file-color-M { color: var(--git-modified); }
+.status-U, .file-color-U { color: var(--git-untracked); }
+.status-A, .file-color-A { color: var(--git-added); }
+.status-D, .file-color-D { color: var(--git-deleted); }
+
+/* Todo Tree Specifics */
+.todo-tag-text {
+  font-size: calc(var(--dashboard-font-size) - 2px);
+  font-weight: 600;
+  margin-right: 6px;
+  flex-shrink: 0;
+}
+
+.tag-color-TODO   { color: var(--todo-color); }
+.tag-color-FIXME  { color: var(--fixme-color); }
+.tag-color-NOTE   { color: var(--note-color); }
+.tag-color-CUSTOM { color: var(--custom-tag-color); }
+
+.todo-desc {
+  flex: 1;
+  min-width: 0;
+  color: var(--text-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Floating Tooltip */
+.tooltip {
+  position: fixed;
+  background-color: var(--vscode-editorHoverWidget-background, #252526);
+  border: 1px solid var(--border-color);
+  color: var(--text-primary);
+  font-size: 11px;
+  padding: 4px 8px;
+  border-radius: 3px;
+  pointer-events: none;
+  max-width: 460px;
+  white-space: normal;
+  word-break: break-word;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+  opacity: 0;
+  transition: opacity 0.1s ease;
+  z-index: 100;
+}

@@ -1,0 +1,9 @@
+.vscode/**
+.vscode-test/**
+src/**
+media/*.ts
+.gitignore
+tsconfig.json
+tsconfig.webview.json
+**/*.map
+**/*.ts
