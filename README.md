@@ -2,6 +2,8 @@
 
 A custom VS Code workspace dashboard welcome page featuring GitHub Contributions, Source Control, and Todo Tree.
 
+![Better Welcome Page](images/welcome-panel.png)
+
 ## Features
 
 ### Dashboard Overview & UI Controls

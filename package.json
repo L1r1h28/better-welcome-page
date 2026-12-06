@@ -3,6 +3,16 @@
   "displayName": "Better Welcome Page",
   "description": "A workspace dashboard welcome page featuring GitHub Contributions, Source Control, and Todo Tree",
   "version": "0.0.1",
+  "publisher": "L1r1h28",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/L1r1h28/better-welcome-page.git"
+  },
+  "homepage": "https://github.com/L1r1h28/better-welcome-page#readme",
+  "bugs": {
+    "url": "https://github.com/L1r1h28/better-welcome-page/issues"
+  },
   "engines": {
     "vscode": "^1.80.0"
   },
@@ -91,7 +101,7 @@
     "compile:ext": "tsc -p ./",
     "compile:webview": "tsc -p tsconfig.webview.json",
     "watch": "tsc -watch -p ./",
-    "package": "vsce package --allow-missing-repository"
+    "package": "vsce package"
   },
   "devDependencies": {
     "@types/node": "^20.0.0",
