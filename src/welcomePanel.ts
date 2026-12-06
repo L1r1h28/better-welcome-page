@@ -215,9 +215,9 @@ export class WelcomePanel {
             todoTags: todoTags.length > 0 ? todoTags : ['TODO', 'FIXME', 'NOTE'],
             todoRegex: config.get<string>(
                 'todoTree.regex',
-                '(?://|#|/\\*|^\\s*\\*|<!--|--)\\s*\\b($TAGS)\\b\\s*:?\\s*(.*?)(?:\\*/|-->)?$'
+                '(?://|#|/\\*|^\\s*\\*|<!--|--|;)\\s*\\b($TAGS)\\b\\s*:?\\s*(.*?)(?:\\*/|-->)?$'
             ),
-            todoCaseSensitive: config.get<boolean>('todoTree.regexCaseSensitive', false)
+            todoCaseSensitive: config.get<boolean>('todoTree.regexCaseSensitive', true)
         };
     }
 
@@ -534,7 +534,7 @@ export class WelcomePanel {
         } catch (err) {
             console.warn('Invalid betterWelcome.todoTree.regex, falling back to default:', err);
             return new RegExp(
-                `(?://|#|/\\*|^\\s*\\*|<!--|--)\\s*\\b(${escapedTags})\\b\\s*:?\\s*(.*?)(?:\\*/|-->)?$`,
+                `(?://|#|/\\*|^\\s*\\*|<!--|--|;)\\s*\\b(${escapedTags})\\b\\s*:?\\s*(.*?)(?:\\*/|-->)?$`,
                 flags
             );
         }
@@ -587,8 +587,19 @@ export class WelcomePanel {
                             }
                             const match = line.match(regex);
                             if (match) {
-                                const matchedTag = (match[1] || settings.todoTags[0] || 'TODO').toUpperCase();
-                                const matchedText = (match[2] ?? match[0]).trim();
+                                const matchedTag = this._extractMatchedTag(
+                                    match,
+                                    settings.todoTags,
+                                    settings.todoCaseSensitive
+                                );
+                                const rawText =
+                                    match.length >= 3 && typeof match[2] === 'string' && match[1]?.toUpperCase() === matchedTag
+                                        ? match[2]
+                                        : line.slice((match.index ?? 0) + match[0].length);
+                                const matchedText = rawText
+                                    .replace(/^\s*:?\s*/, '')
+                                    .replace(/\s*(?:\*\/|-->)?\s*$/, '')
+                                    .trim();
                                 todos.push({
                                     file: relativePath,
                                     line: i + 1,
@@ -606,6 +617,25 @@ export class WelcomePanel {
 
         todos.sort((a, b) => a.file.localeCompare(b.file) || a.line - b.line);
         return todos;
+    }
+
+    private _extractMatchedTag(
+        match: RegExpMatchArray,
+        tags: string[],
+        caseSensitive: boolean
+    ): string {
+        const candidates = [match[1], ...match.slice(2), match[0]].filter(
+            (v): v is string => typeof v === 'string' && v.length > 0
+        );
+        for (const tag of tags) {
+            const found = candidates.some((c) =>
+                caseSensitive ? c.includes(tag) : c.toUpperCase().includes(tag.toUpperCase())
+            );
+            if (found) {
+                return tag.toUpperCase();
+            }
+        }
+        return (match[1] || tags[0] || 'TODO').toUpperCase();
     }
 
     public dispose(): void {
