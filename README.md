@@ -1,8 +1,18 @@
 # Better Welcome Page
 
+[![Visual Studio Marketplace](https://img.shields.io/visual-studio-marketplace/v/L1r1h28.better-welcome-page?label=VS%20Code%20Marketplace&logo=visual-studio-code)](https://marketplace.visualstudio.com/items?itemName=L1r1h28.better-welcome-page)
+
 A custom VS Code workspace dashboard welcome page featuring GitHub Contributions, Source Control, and Todo Tree.
 
 ![Better Welcome Page](images/welcome-panel.png)
+
+## Installation
+
+Install directly from the [VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=L1r1h28.better-welcome-page), or open VS Code Quick Open (`Ctrl+P` / `Cmd+P`) and run:
+
+```text
+ext install L1r1h28.better-welcome-page
+```
 
 ## Features
 
