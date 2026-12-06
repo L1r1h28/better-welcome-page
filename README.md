@@ -41,8 +41,8 @@ You can customize the dashboard in VS Code Settings (`Ctrl+,` / `Cmd+,`) under *
 | `betterWelcome.panels.sourceControl` | `boolean` | `true` | Show or hide the Source Control panel. |
 | `betterWelcome.panels.todoTree` | `boolean` | `true` | Show or hide the Todo Tree panel. |
 | `betterWelcome.todoTree.tags` | `string[]` | `["TODO", "FIXME", "NOTE"]` | Tags to search for and highlight (substituted into `$TAGS` and used as sort order when grouping by tag). |
-| `betterWelcome.todoTree.regex` | `string` | `(?://\|#\|/\*\|^\s*\*\|<!--\|--)\s*\b($TAGS)\b\s*:?\s*(.*?)(?:\*/\|-->)?$` | Regular expression used to scan comments; use `$TAGS` as the placeholder for `betterWelcome.todoTree.tags`. |
-| `betterWelcome.todoTree.regexCaseSensitive` | `boolean` | `false` | Whether the Todo Tree search regex is case-sensitive. |
+| `betterWelcome.todoTree.regex` | `string` | `(?://\|#\|/\*\|^\s*\*\|<!--\|--\|;)\s*\b($TAGS)\b\s*:?\s*(.*?)(?:\*/\|-->)?$` | Regular expression used to scan comments; use `$TAGS` as the placeholder for `betterWelcome.todoTree.tags`. |
+| `betterWelcome.todoTree.regexCaseSensitive` | `boolean` | `true` | Whether the Todo Tree search regex is case-sensitive (matches Better Todo Tree default). |
 
 ## Usage
 

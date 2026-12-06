@@ -74,13 +74,13 @@
         },
         "betterWelcome.todoTree.regex": {
           "type": "string",
-          "default": "(?://|#|/\\*|^\\s*\\*|<!--|--)\\s*\\b($TAGS)\\b\\s*:?\\s*(.*?)(?:\\*/|-->)?$",
-          "description": "Regular expression used to search for TODO comments. Use $TAGS as a placeholder for betterWelcome.todoTree.tags (similar to Todo Tree)."
+          "default": "(?://|#|/\\*|^\\s*\\*|<!--|--|;)\\s*\\b($TAGS)\\b\\s*:?\\s*(.*?)(?:\\*/|-->)?$",
+          "description": "Regular expression used to search for TODO comments. Use $TAGS as a placeholder for betterWelcome.todoTree.tags (similar to Better Todo Tree)."
         },
         "betterWelcome.todoTree.regexCaseSensitive": {
           "type": "boolean",
-          "default": false,
-          "description": "Whether the Todo Tree search regular expression is case-sensitive."
+          "default": true,
+          "description": "Whether the Todo Tree search regular expression is case-sensitive (matches Better Todo Tree's default behavior)."
         }
       }
     }
