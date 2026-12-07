@@ -20,14 +20,21 @@ ext install L1r1h28.better-welcome-page
 
 ### 仪表板概览与界面控制
 
-- **顶部快速操作栏（Quick Actions Header）**：
-  - **Refresh**：手动重新加载 GitHub 贡献记录、Git 状态与 Todo 项目（仪表板也会在保存文件、Git 状态变更与设置更新时自动刷新）。
-  - **New File**：在 VS Code 中新建未命名文件。
-  - **Open Folder**：打开文件夹选择器以切换或打开工作区。
-
-- **GitHub Contributions**：
+- **GitHub 概览与贡献热图（GitHub Contributions）**：
+  - 显示 GitHub 个人信息栏（含 **Refresh**）、连续提交天数（streak）、待审查 PR 数与进行中的 Pull Requests 统计。
   - 以热图形式展示最近 52 周的 GitHub 贡献活动，鼠标悬停可查看每日贡献次数。
-  - 若尚未登录，会显示 **Connect GitHub** 按钮，可直接授权你的 VS Code GitHub 会话。
+  - 若尚未登录，会从本地 Git 提交记录生成本地贡献热图（`Local only`），并提供 **Connect GitHub** 按钮直接授权登录。
+
+- **GitHub Projects**：
+  - 列出最近推送的 GitHub 仓库（最多 15 个），显示主要语言、星标数、近期活跃折线与 CI 状态。
+  - 会自动将当前打开的工作区仓库置顶并标记 **Current workspace**，默认显示 3 个并提供 **Show all** 展开切换。
+
+- **Local Workspace（本地工作区）**：
+  - 显示工作区名称、分支、路径、最新 commit、文件数／总行数／打开编辑器数、GitHub Linguist 编程语言占比条（仅统计 programming 与 markup 语言），以及 **Recently modified** 最近修改文件列表。
+  - 提供 **Open Folder** 与 **New File** 快速操作；未打开工作区时会显示 **Recent workspaces** 方便快速切换项目。
+
+- **Branches and Pull Requests（分支与 PR）**：
+  - 显示本地分支与对应的打开中 PR、ahead/behind 同步状态、CI 状态，以及请求你审查的 PR。
 
 - **Source Control（源代码管理）**：
   - 显示当前的 Git 分支徽章（含 ahead/behind 同步指示），以及 **Staged Changes** 与 **Changes** 的状态标签（`M`、`U`、`A`、`D`）和 `+add / -del` 变更行数统计。
@@ -52,6 +59,8 @@ ext install L1r1h28.better-welcome-page
 | `betterWelcome.openOnStartup` | `string` | `"noWorkspace"` | 启动时自动打开的时机：`"noWorkspace"`（仅在未打开文件夹时）、`"always"`（每次启动 VS Code 时）或 `"never"`。 |
 | `betterWelcome.fontSize` | `number` | `13` | 仪表板的基准字体大小（单位为 px，范围 `10`–`24`）。 |
 | `betterWelcome.panels.githubContributions` | `boolean` | `true` | 显示或隐藏 GitHub Contributions 面板。 |
+| `betterWelcome.panels.githubProjects` | `boolean` | `true` | 显示或隐藏 GitHub Projects 区块。 |
+| `betterWelcome.panels.branchesAndPrs` | `boolean` | `true` | 显示或隐藏 Branches and pull requests 区块。 |
 | `betterWelcome.panels.sourceControl` | `boolean` | `true` | 显示或隐藏 Source Control 面板。 |
 | `betterWelcome.panels.todoTree` | `boolean` | `true` | 显示或隐藏 Todo Tree 面板。 |
 | `betterWelcome.todoTree.tags` | `string[]` | `["TODO", "FIXME", "NOTE"]` | 要搜索并高亮显示的标签列表（会代入 `$TAGS`，并在按标签分组时作为排序依据）。 |
@@ -78,8 +87,8 @@ npm run compile
 npm run package
 ```
 
-此命令会编译扩展并生成 `.vsix` 文件（例如 `better-welcome-page-0.0.1.vsix`）。你可以通过 VS Code 命令面板中的 **Extensions: Install from VSIX...** 或运行以下命令进行安装：
+此命令会编译扩展并生成 `.vsix` 文件（例如 `better-welcome-page-0.1.0.vsix`）。你可以通过 VS Code 命令面板中的 **Extensions: Install from VSIX...** 或运行以下命令进行安装：
 
 ```bash
-code --install-extension better-welcome-page-0.0.1.vsix
+code --install-extension better-welcome-page-0.1.0.vsix
 ```

@@ -20,14 +20,21 @@ ext install L1r1h28.better-welcome-page
 
 ### Dashboard Overview & UI Controls
 
-- **Quick Actions Header**:
-  - **Refresh**: Manually reloads GitHub contributions, Git status, and Todo items (the dashboard also auto-refreshes on file save, Git state changes, and setting updates).
-  - **New File**: Creates a new untitled file in VS Code.
-  - **Open Folder**: Opens the folder picker to switch or open a workspace.
+- **GitHub Overview & Contributions**:
+  - Displays your GitHub profile header (with **Refresh**), streak, review-requested count, and open pull requests across projects.
+  - Shows your last 52 weeks of GitHub contribution activity as a heatmap with hover tooltips for daily counts.
+  - When not signed in, builds a local contribution heatmap from your local Git commit history (`Local only`) and offers a **Connect GitHub** button.
 
-- **GitHub Contributions**:
-  - Displays your last 52 weeks of GitHub contribution activity as a heatmap with hover tooltips for daily counts.
-  - If you are not signed in, displays a **Connect GitHub** button to authorize your VS Code GitHub session directly.
+- **GitHub Projects**:
+  - Lists your recently pushed repositories (up to 15) with language, star count, activity sparkline, and CI status.
+  - Automatically pins the current workspace repository first with a **Current workspace** badge, showing 3 by default with a **Show all** toggle.
+
+- **Local Workspace**:
+  - Displays workspace name, branch, path, latest commit, file/line/open-editor counts, a GitHub Linguist language breakdown bar (programming & markup languages), and **Recently modified** files.
+  - Includes **Open Folder** and **New File** quick actions; when no workspace is open, shows **Recent workspaces** for quick switching.
+
+- **Branches and Pull Requests**:
+  - Shows local branches matched with open PRs, ahead/behind counts, CI status, and PRs awaiting your review.
 
 - **Source Control**:
   - Displays the current Git branch badge (with ahead/behind sync indicators) alongside **Staged Changes** and **Changes** with status labels (`M`, `U`, `A`, `D`) and `+add / -del` diff stats.
@@ -52,6 +59,8 @@ You can customize the dashboard in VS Code Settings (`Ctrl+,` / `Cmd+,`) under *
 | `betterWelcome.openOnStartup` | `string` | `"noWorkspace"` | When to open automatically on startup: `"noWorkspace"` (only when no folder is open), `"always"` (whenever VS Code starts), or `"never"`. |
 | `betterWelcome.fontSize` | `number` | `13` | Base font size in pixels (`10`–`24`) for the dashboard. |
 | `betterWelcome.panels.githubContributions` | `boolean` | `true` | Show or hide the GitHub Contributions panel. |
+| `betterWelcome.panels.githubProjects` | `boolean` | `true` | Show or hide the GitHub Projects section. |
+| `betterWelcome.panels.branchesAndPrs` | `boolean` | `true` | Show or hide the Branches and pull requests section. |
 | `betterWelcome.panels.sourceControl` | `boolean` | `true` | Show or hide the Source Control panel. |
 | `betterWelcome.panels.todoTree` | `boolean` | `true` | Show or hide the Todo Tree panel. |
 | `betterWelcome.todoTree.tags` | `string[]` | `["TODO", "FIXME", "NOTE"]` | Tags to search for and highlight (substituted into `$TAGS` and used as sort order when grouping by tag). |
@@ -78,8 +87,8 @@ Press **F5** in VS Code to launch an Extension Development Host window.
 npm run package
 ```
 
-This compiles the extension and generates a `.vsix` file (e.g., `better-welcome-page-0.0.1.vsix`). You can install it in VS Code via **Extensions: Install from VSIX...** in the Command Palette or by running:
+This compiles the extension and generates a `.vsix` file (e.g., `better-welcome-page-0.1.0.vsix`). You can install it in VS Code via **Extensions: Install from VSIX...** in the Command Palette or by running:
 
 ```bash
-code --install-extension better-welcome-page-0.0.1.vsix
+code --install-extension better-welcome-page-0.1.0.vsix
 ```

@@ -3,555 +3,393 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Workspace Dashboard — UX Preview</title>
+<title>Workspace Dashboard — UX Preview v11</title>
 <style>
   :root {
-    --bg-primary: var(--vscode-editor-background, #1e1e1e);
-    --bg-card: var(--vscode-sideBar-background, #252526);
-    --bg-hover: var(--vscode-list-hoverBackground, #2a2d2e);
-    --border-color: var(--vscode-panel-border, #3c3c3c);
-    --text-primary: var(--vscode-foreground, #cccccc);
-    --text-secondary: var(--vscode-descriptionForeground, #858585);
-    --accent-color: var(--vscode-textLink-foreground, #3794ff);
+    /* Preview-only fallbacks; inside VS Code the --vscode-* variables win */
+    --fb-bg:#1e1e1e; --fb-card:#252526; --fb-hover:#2a2d2e; --fb-border:#3c3c3c;
+    --fb-text:#cccccc; --fb-dim:#858585; --fb-accent:#3794ff; --fb-btn:#3a3d41; --fb-btn-hover:#45494e;
 
-    /* VS Code native Git decoration colors */
+    --bg-primary: var(--vscode-editor-background, var(--fb-bg));
+    --bg-card: var(--vscode-sideBar-background, var(--fb-card));
+    --bg-hover: var(--vscode-list-hoverBackground, var(--fb-hover));
+    --border-color: var(--vscode-panel-border, var(--fb-border));
+    --text-primary: var(--vscode-foreground, var(--fb-text));
+    --text-secondary: var(--vscode-descriptionForeground, var(--fb-dim));
+    --accent-color: var(--vscode-textLink-foreground, var(--fb-accent));
+
     --git-modified: var(--vscode-gitDecoration-modifiedResourceForeground, #e2c08d);
     --git-untracked: var(--vscode-gitDecoration-untrackedResourceForeground, #73c991);
     --git-added: var(--vscode-gitDecoration-addedResourceForeground, #81b88b);
     --git-deleted: var(--vscode-gitDecoration-deletedResourceForeground, #c74e39);
 
-    /* Diff stats & Todo icon colors */
-    --diff-add: #73c991;
-    --diff-del: #f14c4c;
-    --todo-color: #cca700;
-    --fixme-color: #f14c4c;
-    --note-color: #3794ff;
+    --diff-add: var(--vscode-charts-green, #73c991);
+    --diff-del: var(--vscode-charts-red, #f14c4c);
+    --todo-color: var(--vscode-editorWarning-foreground, #cca700);
+    --fixme-color: var(--vscode-editorError-foreground, #f14c4c);
+    --note-color: var(--vscode-editorInfo-foreground, #3794ff);
     --custom-tag-color: #b180d7;
+    --heat: var(--vscode-charts-green, #3fb950);
     --dashboard-font-size: 13px;
   }
-
-  * {
-    box-sizing: border-box;
-    margin: 0;
-    padding: 0;
+  @media (prefers-color-scheme: light) {
+    :root {
+      --fb-bg:#ffffff; --fb-card:#f3f3f3; --fb-hover:#e8e8e8; --fb-border:#d4d4d4;
+      --fb-text:#3b3b3b; --fb-dim:#6e6e6e; --fb-accent:#0066bf; --fb-btn:#e4e4e4; --fb-btn-hover:#d6d6d6;
+    }
   }
+  @media (pointer: coarse) { :root { --dashboard-font-size: 14px; } }
 
-  html, body {
-    width: 100%;
-    overflow-x: hidden;
-  }
-
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 100%; overflow-x: hidden; }
   body {
-    background-color: var(--bg-primary);
-    color: var(--text-primary);
+    background: var(--bg-primary); color: var(--text-primary);
     font-family: var(--vscode-font-family, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif);
-    font-size: var(--dashboard-font-size);
-    line-height: 1.4;
-    padding: 24px;
+    font-size: var(--dashboard-font-size); line-height: 1.4; padding: 24px;
   }
+  @media (max-width: 600px) { body { padding: 12px; } }
 
   .dashboard {
-    width: 100%;
-    max-width: 820px;
-    min-width: 0;
-    margin: 0 auto;
-    display: flex;
-    flex-direction: column;
-    gap: 18px;
+    width: 100%; max-width: 1080px; min-width: 0; margin: 0 auto;
+    display: flex; flex-direction: column; gap: 16px;
+    container-type: inline-size;
   }
 
-  /* Header & Quick Actions */
-  .header {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    padding-bottom: 12px;
-    border-bottom: 1px solid var(--border-color);
-  }
-
-  .header h1 {
-    font-size: calc(var(--dashboard-font-size) + 5px);
-    font-weight: 500;
-  }
-
-  .header-actions {
-    display: flex;
-    gap: 8px;
-  }
+  /* Header: workspace identity + one primary action */
+  .header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px 16px; }
+  .header-main { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .header h2 { font-size: calc(var(--dashboard-font-size) + 4px); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .header-actions { display: flex; gap: 8px; flex-wrap: wrap; }
 
   .btn {
-    background-color: var(--vscode-button-secondaryBackground, #3a3d41);
-    color: var(--vscode-button-secondaryForeground, #cccccc);
-    border: 1px solid transparent;
-    border-radius: 2px;
-    padding: 4px 10px;
-    font-size: 12px;
-    cursor: pointer;
+    background: var(--vscode-button-secondaryBackground, var(--fb-btn));
+    color: var(--vscode-button-secondaryForeground, var(--text-primary));
+    border: 1px solid transparent; border-radius: 3px; padding: 4px 12px;
+    font: inherit; font-size: 12px; cursor: pointer;
   }
+  .btn:hover { background: var(--vscode-button-secondaryHoverBackground, var(--fb-btn-hover)); }
+  .btn-primary { background: var(--vscode-button-background, #0e639c); color: var(--vscode-button-foreground, #fff); }
+  .btn-primary:hover { background: var(--vscode-button-hoverBackground, #1177bb); }
+  .btn-ghost { background: transparent; color: var(--text-secondary); }
+  .btn-ghost:hover { background: var(--bg-hover); color: var(--text-primary); }
+  button:focus-visible, .filter-input:focus-visible { outline: 1px solid var(--vscode-focusBorder, var(--accent-color)); outline-offset: 1px; }
+  @media (pointer: coarse) { .btn { min-height: 36px; padding: 6px 14px; } }
 
-  .btn:hover {
-    background-color: var(--vscode-button-secondaryHoverBackground, #45494e);
-  }
-
-  /* Card Container */
   .card {
-    width: 100%;
-    min-width: 0;
-    background-color: var(--bg-card);
-    border: 1px solid var(--border-color);
-    border-radius: 4px;
-    padding: 14px 16px;
-    display: flex;
-    flex-direction: column;
-    overflow: hidden;
+    width: 100%; min-width: 0; background: var(--bg-card);
+    border: 1px solid var(--border-color); border-radius: 6px;
+    padding: 14px 16px; display: flex; flex-direction: column; overflow: hidden;
   }
+  .card-panel { height: 340px; }
 
-  .card-contrib {
-    height: 210px;
+  .card-header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 6px 8px; margin-bottom: 10px; min-width: 0; }
+  .card-title-group { display: flex; align-items: center; gap: 8px; min-width: 0; }
+  .card-title { font-size: calc(var(--dashboard-font-size) + 1px); font-weight: 600; flex-shrink: 0; }
+  .count {
+    font-size: 11px; min-width: 18px; padding: 0 6px; text-align: center; border-radius: 9px;
+    background: color-mix(in srgb, var(--text-primary) 14%, transparent); color: var(--text-primary);
   }
+  .stat { font-size: 12px; color: var(--text-secondary); }
 
-  .card-panel {
-    height: 320px;
-  }
-
-  .card-header {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 8px;
-    margin-bottom: 10px;
-    min-width: 0;
-  }
-
-  .card-title-group {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    min-width: 0;
-  }
-
-  .card-title {
-    font-size: calc(var(--dashboard-font-size) - 2px);
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
-    color: var(--text-primary);
-    flex-shrink: 0;
-  }
-
-  /* 【新增】Branch & Count Badges */
   .branch-badge {
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-    padding: 1px 6px;
-    border-radius: 3px;
-    background-color: var(--bg-hover);
-    border: 1px solid var(--border-color);
-    color: var(--text-primary);
-    font-size: 11px;
-    font-family: var(--vscode-editor-font-family, monospace);
-    cursor: default;
+    display: inline-flex; align-items: center; gap: 4px; padding: 1px 8px; border-radius: 10px;
+    background: var(--bg-card); border: 1px solid var(--border-color); color: var(--text-primary);
+    font-size: 11px; font-family: var(--vscode-editor-font-family, monospace); cursor: default; flex-shrink: 0;
   }
+  .branch-sync { color: var(--text-secondary); font-size: 10px; }
 
-  .branch-sync {
-    color: var(--text-secondary);
-    font-size: 10px;
-  }
-
-  .count-badge {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    min-width: 18px;
-    height: 16px;
-    padding: 0 5px;
-    border-radius: 8px;
-    background-color: var(--vscode-badge-background, #4d4d4d);
-    color: var(--vscode-badge-foreground, #ffffff);
-    font-size: 10px;
-    font-weight: 600;
-    cursor: default;
-  }
-
-  .card-actions {
-    display: flex;
-    align-items: center;
-    gap: 4px;
-    flex-shrink: 0;
-  }
-
-  /* 【新增】Todo Filter Input */
+  .card-actions { display: flex; align-items: center; gap: 4px; margin-left: auto; min-width: 0; }
   .filter-input {
-    width: 150px;
-    height: 22px;
-    padding: 0 6px;
-    font-size: 11px;
-    color: var(--text-primary);
-    background-color: var(--bg-primary);
-    border: 1px solid var(--border-color);
-    border-radius: 2px;
-    outline: none;
+    flex: 1 1 110px; width: 150px; min-width: 90px; height: 24px; padding: 0 8px; font-size: 11px;
+    color: var(--text-primary); background: var(--bg-primary); border: 1px solid var(--border-color); border-radius: 3px; outline: none;
   }
-
-  .filter-input:focus {
-    border-color: var(--accent-color);
-  }
-
-  .filter-input::placeholder {
-    color: var(--text-secondary);
-  }
-
-  /* Icon Buttons */
+  .filter-input:focus { border-color: var(--accent-color); }
+  .filter-input::placeholder { color: var(--text-secondary); }
   .icon-btn {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 22px;
-    height: 22px;
-    padding: 0;
-    background: transparent;
-    border: none;
-    color: var(--text-secondary);
-    cursor: pointer;
-    border-radius: 3px;
+    display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; padding: 0;
+    background: transparent; border: none; color: var(--text-secondary); cursor: pointer; border-radius: 3px; flex-shrink: 0;
   }
+  .icon-btn:hover, .icon-btn.active { background: var(--bg-hover); color: var(--text-primary); }
+  @media (pointer: coarse) { .icon-btn { width: 34px; height: 34px; } .filter-input { height: 34px; font-size: 13px; } }
 
-  .icon-btn:hover,
-  .icon-btn.active {
-    background-color: var(--bg-hover);
-    color: var(--text-primary);
-  }
+  /* Contribution graph: fluid cells; scrolls only on narrow screens */
+  .contrib-scroll { overflow-x: auto; overflow-y: hidden; padding-bottom: 4px; }
+  .contrib-wrapper { display: grid; grid-template-columns: 28px 1fr; grid-template-rows: 16px auto; gap: 4px; min-width: 540px; }
+  .months-row { grid-column: 2; position: relative; font-size: 11px; color: var(--text-secondary); }
+  .month-label { position: absolute; top: 0; }
+  .days-col { grid-column: 1; grid-row: 2; display: grid; grid-template-rows: repeat(7, 1fr); align-items: center; font-size: 10px; color: var(--text-secondary); }
+  .grid-container { grid-column: 2; grid-row: 2; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; grid-template-rows: repeat(7, auto); gap: 3px; animation: reveal .6s ease-out; }
+  .day-cell { width: 100%; aspect-ratio: 1; border-radius: 2px; cursor: pointer; }
+  .day-cell:hover { outline: 1px solid var(--text-secondary); }
+  @keyframes reveal { from { opacity: 0; } to { opacity: 1; } }
+  @media (prefers-reduced-motion: reduce) { .grid-container { animation: none; } .toast, .tooltip { transition: none; } }
 
-  /* 1. Contribution Graph Section */
-  .contrib-scroll {
-    flex: 1;
-    min-height: 0;
-    max-width: 100%;
-    overflow-x: auto;
-    overflow-y: hidden;
-    padding-bottom: 4px;
-  }
+  .level-NONE            { background: color-mix(in srgb, var(--text-primary) 9%, transparent); }
+  .level-FIRST_QUARTILE  { background: color-mix(in srgb, var(--heat) 30%, var(--bg-card)); }
+  .level-SECOND_QUARTILE { background: color-mix(in srgb, var(--heat) 55%, var(--bg-card)); }
+  .level-THIRD_QUARTILE  { background: color-mix(in srgb, var(--heat) 78%, var(--bg-card)); }
+  .level-FOURTH_QUARTILE { background: var(--heat); }
 
-  .contrib-wrapper {
-    display: grid;
-    grid-template-columns: 32px 1fr;
-    grid-template-rows: 18px 1fr;
-    gap: 4px;
-    min-width: 720px;
-  }
+  .contrib-footer { display: flex; justify-content: space-between; align-items: center; margin-top: 8px; font-size: 11px; color: var(--text-secondary); }
+  .legend { display: flex; align-items: center; gap: 3px; }
+  .legend-cell { width: 10px; height: 10px; border-radius: 2px; }
 
-  .months-row {
-    grid-column: 2;
-    position: relative;
-    font-size: 11px;
-    color: var(--text-secondary);
-  }
+  /* Stacked vertically */
+  .two-col-grid { display: flex; flex-direction: column; gap: 16px; width: 100%; min-width: 0; }
 
-  .month-label {
-    position: absolute;
-    top: 0;
-  }
+  .vscode-tree { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow-y: auto; overflow-x: hidden; user-select: none; }
+  .tree-row { display: flex; align-items: center; height: calc(var(--dashboard-font-size) + 11px); min-width: 0; padding-right: 8px; cursor: pointer; white-space: nowrap; overflow: hidden; border-radius: 3px; }
+  .tree-row:hover, .scm-group-row:hover { background: var(--bg-hover); }
+  @media (pointer: coarse) { .tree-row, .scm-group-row { height: 36px !important; } }
 
-  .days-col {
-    grid-column: 1;
-    grid-row: 2;
-    display: grid;
-    grid-template-rows: repeat(7, 10px);
-    gap: 3px;
-    font-size: 11px;
-    color: var(--text-secondary);
-    line-height: 10px;
-  }
+  .scm-group-row { display: flex; align-items: center; height: calc(var(--dashboard-font-size) + 11px); padding: 0 8px 0 2px; cursor: pointer; font-weight: 600; border-radius: 3px; }
+  .scm-group-count { margin-left: auto; font-size: 11px; font-weight: 400; color: var(--text-secondary); }
+  .twistie { width: 16px; height: 22px; display: inline-flex; align-items: center; justify-content: center; color: var(--text-secondary); flex-shrink: 0; }
+  .node-icon { width: 16px; height: 16px; margin-right: 5px; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
+  .node-label { overflow: hidden; text-overflow: ellipsis; margin-right: 6px; }
+  .file-deleted { text-decoration: line-through; opacity: .75; }
+  .node-subpath { font-size: 11px; color: var(--text-secondary); overflow: hidden; text-overflow: ellipsis; margin-right: 8px; }
 
-  .grid-container {
-    grid-column: 2;
-    grid-row: 2;
-    display: grid;
-    grid-auto-flow: column;
-    grid-template-rows: repeat(7, 10px);
-    gap: 3px;
-  }
+  .row-right { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0; }
+  /* Opacity (not display) so the row width never changes on hover */
+  .row-actions { display: inline-flex; align-items: center; gap: 2px; opacity: 0; }
+  .tree-row:hover .row-actions, .row-actions:focus-within { opacity: 1; }
+  @media (hover: none) { .row-actions { opacity: 1; } }
+  .row-action-btn { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; border: none; background: transparent; color: var(--text-secondary); border-radius: 3px; cursor: pointer; }
+  .row-action-btn:hover { background: color-mix(in srgb, var(--text-primary) 14%, transparent); color: var(--text-primary); }
+  @media (pointer: coarse) { .row-action-btn { width: 30px; height: 30px; } }
 
-  .day-cell {
-    width: 10px;
-    height: 10px;
-    border-radius: 2px;
-    cursor: pointer;
-  }
-
-  .day-cell:hover {
-    outline: 1px solid var(--text-secondary);
-  }
-
-  .level-NONE            { background-color: #2d333b; }
-  .level-FIRST_QUARTILE  { background-color: #0e4429; }
-  .level-SECOND_QUARTILE { background-color: #006d32; }
-  .level-THIRD_QUARTILE  { background-color: #26a641; }
-  .level-FOURTH_QUARTILE { background-color: #39d353; }
-
-  .contrib-footer {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    margin-top: 10px;
-    font-size: 11px;
-    color: var(--text-secondary);
-  }
-
-  .legend {
-    display: flex;
-    align-items: center;
-    gap: 3px;
-  }
-
-  .legend-cell {
-    width: 10px;
-    height: 10px;
-    border-radius: 2px;
-  }
-
-  /* Vertical Stack Layout */
-  .two-col-grid {
-    display: flex;
-    flex-direction: column;
-    gap: 18px;
-    width: 100%;
-    min-width: 0;
-  }
-
-  /* VS Code Native Tree / List Rows */
-  .vscode-tree {
-    flex: 1;
-    min-height: 0;
-    display: flex;
-    flex-direction: column;
-    overflow-y: auto;
-    overflow-x: hidden;
-    user-select: none;
-  }
-
-  .tree-row {
-    display: flex;
-    align-items: center;
-    height: calc(var(--dashboard-font-size) + 9px);
-    min-width: 0;
-    padding-right: 8px;
-    cursor: pointer;
-    white-space: nowrap;
-    overflow: hidden;
-  }
-
-  .tree-row:hover {
-    background-color: var(--bg-hover);
-  }
-
-  .scm-group-row {
-    display: flex;
-    align-items: center;
-    height: calc(var(--dashboard-font-size) + 9px);
-    padding-left: 2px;
-    padding-right: 8px;
-    cursor: pointer;
-    font-weight: 600;
-    font-size: calc(var(--dashboard-font-size) - 1px);
-    color: var(--text-primary);
-  }
-
-  .scm-group-row:hover {
-    background-color: var(--bg-hover);
-  }
-
-  .scm-group-count {
-    margin-left: auto;
-    font-size: 11px;
-    font-weight: 400;
-    color: var(--text-secondary);
-  }
-
-  .twistie {
-    width: 16px;
-    height: 22px;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 10px;
-    color: var(--text-secondary);
-    flex-shrink: 0;
-  }
-
-  .node-icon {
-    width: 16px;
-    height: 16px;
-    margin-right: 5px;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    flex-shrink: 0;
-    font-size: 12px;
-  }
-
-  .node-label {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    margin-right: 6px;
-  }
-
-  /* 【新增】Deleted file strikethrough */
-  .file-deleted {
-    text-decoration: line-through;
-    opacity: 0.75;
-  }
-
-  .node-subpath {
-    font-size: 11px;
-    color: var(--text-secondary);
-    overflow: hidden;
-    text-overflow: ellipsis;
-    margin-right: 8px;
-  }
-
-  .row-right {
-    margin-left: auto;
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    flex-shrink: 0;
-  }
-
-  /* 【新增】Hover quick action buttons inside Git file row */
-  .row-actions {
-    display: none;
-    align-items: center;
-    gap: 2px;
-    margin-right: 2px;
-  }
-
-  .tree-row:hover .row-actions {
-    display: inline-flex;
-  }
-
-  .row-action-btn {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 18px;
-    height: 18px;
-    border: none;
-    background: transparent;
-    color: var(--text-secondary);
-    border-radius: 3px;
-    cursor: pointer;
-  }
-
-  .row-action-btn:hover {
-    background-color: rgba(255, 255, 255, 0.12);
-    color: var(--text-primary);
-  }
-
-  .diff-stats {
-    font-family: var(--vscode-editor-font-family, monospace);
-    font-size: 11px;
-    display: inline-flex;
-    gap: 4px;
-  }
-
-  .diff-add { color: var(--diff-add); }
-  .diff-del { color: var(--diff-del); }
-
-  .git-letter {
-    font-family: var(--vscode-editor-font-family, monospace);
-    font-size: 11px;
-    font-weight: 600;
-    width: 12px;
-    text-align: center;
-  }
-
+  .diff-stats { font-family: var(--vscode-editor-font-family, monospace); font-size: 11px; display: inline-flex; gap: 4px; }
+  .diff-add { color: var(--diff-add); } .diff-del { color: var(--diff-del); }
+  .git-letter { font-family: var(--vscode-editor-font-family, monospace); font-size: 11px; font-weight: 600; width: 12px; text-align: center; }
   .status-M, .file-color-M { color: var(--git-modified); }
   .status-U, .file-color-U { color: var(--git-untracked); }
   .status-A, .file-color-A { color: var(--git-added); }
   .status-D, .file-color-D { color: var(--git-deleted); }
 
-  /* Todo Tree Specifics */
-  .todo-tag-text {
-    font-size: calc(var(--dashboard-font-size) - 2px);
-    font-weight: 600;
-    margin-right: 6px;
-    flex-shrink: 0;
-  }
+  /* Todo tags as tinted pills */
+  .todo-tag-text { font-size: 10px; font-weight: 600; padding: 0 6px; border-radius: 8px; margin-right: 8px; flex-shrink: 0; background: color-mix(in srgb, currentColor 16%, transparent); }
+  .tag-color-TODO { color: var(--todo-color); } .tag-color-FIXME { color: var(--fixme-color); }
+  .tag-color-NOTE { color: var(--note-color); } .tag-color-CUSTOM { color: var(--custom-tag-color); }
+  .todo-desc { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 
-  .tag-color-TODO   { color: var(--todo-color); }
-  .tag-color-FIXME  { color: var(--fixme-color); }
-  .tag-color-NOTE   { color: var(--note-color); }
-  .tag-color-CUSTOM { color: var(--custom-tag-color); }
-
-  .todo-desc {
-    flex: 1;
-    min-width: 0;
-    color: var(--text-primary);
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
-  /* Instant Floating Tooltip */
   .tooltip {
-    position: fixed;
-    background-color: var(--vscode-editorHoverWidget-background, #252526);
-    border: 1px solid var(--accent-color);
-    color: var(--text-primary);
-    font-size: 11px;
-    padding: 4px 8px;
-    border-radius: 3px;
-    pointer-events: none;
-    max-width: 460px;
-    white-space: normal;
-    word-break: break-word;
-    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.45);
-    opacity: 0;
-    transition: opacity 0.08s ease;
-    z-index: 200;
+    position: fixed; background: var(--vscode-editorHoverWidget-background, var(--bg-card)); border: 1px solid var(--accent-color);
+    color: var(--text-primary); font-size: 11px; padding: 4px 8px; border-radius: 3px; pointer-events: none;
+    max-width: min(460px, calc(100vw - 16px)); white-space: normal; word-break: break-word;
+    box-shadow: 0 2px 10px rgba(0,0,0,.35); opacity: 0; transition: opacity .08s ease; z-index: 200;
   }
-
-  /* Mock Action Toast */
   .toast {
-    position: fixed;
-    right: 20px;
-    bottom: 20px;
-    background-color: #2d2d30;
-    border: 1px solid var(--accent-color);
-    color: var(--text-primary);
-    font-size: 12px;
-    padding: 8px 12px;
-    border-radius: 4px;
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
-    opacity: 0;
-    transform: translateY(6px);
-    transition: opacity 0.15s ease, transform 0.15s ease;
-    pointer-events: none;
-    z-index: 250;
+    position: fixed; right: 16px; bottom: 16px; left: auto; max-width: calc(100vw - 32px);
+    background: var(--bg-card); border: 1px solid var(--accent-color); color: var(--text-primary);
+    font-size: 12px; padding: 8px 12px; border-radius: 4px; box-shadow: 0 4px 12px rgba(0,0,0,.35);
+    opacity: 0; transform: translateY(6px); transition: opacity .15s ease, transform .15s ease; pointer-events: none; z-index: 250;
+  }
+  .toast.show { opacity: 1; transform: translateY(0); }
+
+  /* v3: status tiles, branch/PR list, issue chips, local-only heat cells */
+  .status-strip { display: flex; flex-wrap: wrap; gap: 10px; }
+  .tile { flex: 1 1 200px; min-width: 0; padding: 10px 12px; background: var(--bg-card); border: 1px solid var(--border-color); border-left: 3px solid var(--tile, var(--border-color)); border-radius: 6px; }
+  .tile.ok { --tile: var(--diff-add); } .tile.warn { --tile: var(--todo-color); } .tile.info { --tile: var(--note-color); }
+  .tile-main { font-size: calc(var(--dashboard-font-size) + 2px); font-weight: 600; }
+  .tile-sub { font-size: 11px; color: var(--text-secondary); }
+
+  .pr-list { display: flex; flex-direction: column; }
+  .pr-row { display: flex; align-items: center; gap: 10px; padding: 8px 6px; border-top: 1px solid var(--border-color); cursor: pointer; min-width: 0; }
+  .pr-row:first-child { border-top: none; }
+  .pr-row:hover { background: var(--bg-hover); }
+  .ci { width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; background: var(--text-secondary); }
+  .ci-pass { background: var(--diff-add); } .ci-fail { background: var(--fixme-color); } .ci-pending { background: var(--todo-color); }
+  .pr-main { flex: 1; min-width: 0; }
+  .pr-title, .pr-sub { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pr-sub { font-size: 11px; color: var(--text-secondary); font-family: var(--vscode-editor-font-family, monospace); }
+  .pr-note { font-size: 11px; color: var(--text-secondary); flex-shrink: 0; }
+  .pr-note.bad { color: var(--fixme-color); }
+  @media (max-width: 560px) { .pr-note { display: none; } }
+
+  .issue-chip { margin-left: 8px; flex-shrink: 0; font-size: 10px; padding: 0 6px; border-radius: 8px; color: var(--note-color); background: color-mix(in srgb, currentColor 16%, transparent); }
+  .issue-chip.stale { color: var(--todo-color); }
+
+  .day-cell.day-local, .legend-cell.day-local { background: transparent; outline: 1.5px dashed var(--heat); outline-offset: -1.5px; }
+  .legend-local { margin-left: 10px; }
+
+  /* v4: GitHub block on top, local workspace block below */
+  .dashboard { gap: 28px; }
+  .block { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+  .block-title { font-size: calc(var(--dashboard-font-size) + 4px); font-weight: 600; }
+  .block-title, .header { padding-bottom: 8px; border-bottom: 1px solid var(--border-color); }
+  .page-head { display: flex; align-items: center; gap: 12px; }
+  .page-id { flex: 1; min-width: 0; }
+  .page-title { font-size: calc(var(--dashboard-font-size) + 9px); font-weight: 600; line-height: 1.2; }
+  .avatar { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; font-weight: 600; background: color-mix(in srgb, var(--heat) 35%, var(--bg-card)); flex-shrink: 0; }
+  .repo-head { margin: 6px 0 0; }
+
+  .repo-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; }
+  .repo-card { display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; min-width: 0; background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 6px; }
+  .repo-card.current { border-color: var(--accent-color); }
+  .repo-top { display: flex; align-items: center; gap: 8px; }
+  .repo-name { flex: 1; min-width: 0; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .repo-desc { font-size: 12px; color: var(--text-secondary); min-height: 2.8em; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .spark { display: flex; align-items: flex-end; gap: 2px; height: 26px; }
+  .spark i { flex: 1; height: var(--h); min-height: 2px; border-radius: 1px; background: color-mix(in srgb, var(--heat) 70%, transparent); }
+  .repo-meta { display: flex; flex-wrap: wrap; gap: 2px 12px; font-size: 11px; color: var(--text-secondary); }
+  .lang-dot { display: inline-block; width: 8px; height: 8px; margin-right: 4px; border-radius: 50%; background: var(--c); }
+  .repo-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: auto; font-size: 11px; color: var(--text-secondary); }
+  .repo-badge { font-size: 10px; padding: 0 6px; border-radius: 8px; color: var(--accent-color); background: color-mix(in srgb, currentColor 16%, transparent); }
+
+  /* v5: one color system. Neutral by default; each hue has a single meaning:
+     blue = interactive/current, green = activity, amber = needs attention, red = failure */
+  :root {
+    --attn: var(--vscode-editorWarning-foreground, #cca700);
+    --todo-color: var(--text-secondary);
+    --note-color: var(--text-secondary);
   }
 
-  .toast.show {
-    opacity: 1;
-    transform: translateY(0);
+  /* Status tiles: no colored edges; only the sub line signals attention */
+  .tile { border-left: 1px solid var(--border-color); }
+  .tile.warn .tile-sub { color: var(--attn); }
+
+  /* CI: quiet neutral marks, only a failure is colored */
+  .ci-pass { background: color-mix(in srgb, var(--text-secondary) 55%, transparent); }
+  .ci-pending { background: transparent; box-shadow: inset 0 0 0 1.5px var(--text-secondary); }
+  .ci-none { background: transparent; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text-secondary) 40%, transparent); }
+  .ci-fail { background: var(--diff-del); }
+
+  /* Repo cards: language is plain text, activity bars stay green */
+  .lang-dot { display: none; }
+  .avatar { background: var(--bg-hover); }
+
+  /* Todo and issue chips: neutral, except FIXME (red) and stale issues (amber) */
+  .tag-color-CUSTOM { color: var(--text-secondary); }
+  .issue-chip { color: var(--text-secondary); }
+  .issue-chip.stale { color: var(--attn); }
+
+  /* Git rows: neutral names and letters; diff +/- keep green/red */
+  .node-label[class*="file-color-"] { color: var(--text-primary); }
+  .git-letter[class*="status-"] { color: var(--text-secondary); }
+
+  /* v6: breathing room. Whitespace separates sections; boxes only where content is a real unit */
+  body { padding: 32px 24px; }
+  @media (max-width: 600px) { body { padding: 16px 14px; } }
+  .dashboard { max-width: 960px; gap: 48px; }
+  .block { gap: 18px; }
+  .block-title, .header { border-bottom: none; padding-bottom: 0; }
+  .page-head { gap: 14px; }
+
+  /* Status: plain inline stats, not one card per sentence */
+  .status-strip { gap: 10px 40px; }
+  .tile { flex: 0 1 auto; padding: 0; background: none; border: none; border-radius: 0; }
+  .tile-main { font-size: calc(var(--dashboard-font-size) + 1px); }
+  .tile-sub { margin-top: 1px; }
+
+  .card { padding: 18px 20px; }
+  .card-header { margin-bottom: 14px; }
+  .repo-head { margin: 10px 0 -4px; }
+  .pr-row { padding: 12px 6px; }
+
+  /* Projects: three at a time, lighter cards */
+  .repo-grid { grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 16px; }
+  .repo-card { gap: 10px; padding: 16px; }
+  .repo-desc { min-height: 0; }
+  .repo-toggle { align-self: flex-start; }
+
+  /* v7: read-only rows (no GitHub actions inside VS Code) */
+  .pr-row { cursor: default; }
+  .pr-row:hover { background: transparent; }
+
+  /* v8: workspace overview for the project that is open right now */
+  .ws-card { gap: 24px; }
+  .ws-main, .ws-side { min-width: 0; display: flex; flex-direction: column; gap: 14px; }
+  .ws-name-row { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
+  .ws-name { font-size: calc(var(--dashboard-font-size) + 5px); font-weight: 600; }
+  .ws-path { font-size: 11px; color: var(--text-secondary); font-family: var(--vscode-editor-font-family, monospace); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ws-commit-msg { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ws-commit-sub { font-size: 11px; color: var(--text-secondary); }
+  .ws-facts { display: flex; flex-wrap: wrap; gap: 4px 24px; font-size: 12px; color: var(--text-secondary); }
+  .ws-facts b { color: var(--text-primary); font-weight: 600; }
+  .lang-bar { display: flex; gap: 2px; height: 6px; border-radius: 3px; overflow: hidden; }
+  .lang-bar i { height: 100%; background: var(--c); }
+  .lang-legend { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: 8px; font-size: 11px; color: var(--text-secondary); }
+  .lang-legend i { display: inline-block; width: 8px; height: 8px; margin-right: 5px; border-radius: 2px; background: var(--c); }
+  .ws-side-title { font-size: 12px; color: var(--text-secondary); }
+  .recent-row { display: flex; align-items: baseline; gap: 10px; padding: 7px 6px; margin: 0 -6px; min-width: 0; border-radius: 3px; cursor: pointer; }
+  .recent-row:hover { background: var(--bg-hover); }
+  .recent-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .recent-dir { font-size: 11px; color: var(--text-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .recent-when { margin-left: auto; font-size: 11px; color: var(--text-secondary); flex-shrink: 0; }
+  @container (min-width: 780px) {
+    .ws-card { flex-direction: row; }
+    .ws-main { flex: 1.4 1 0; }
+    .ws-side { flex: 1 1 0; padding-left: 24px; border-left: 1px solid var(--border-color); }
   }
+
+  /* v9: branches as a plain, nested list (no card) */
+  .plain-section { display: flex; flex-direction: column; min-width: 0; }
+  .plain-section .card-header { margin-bottom: 6px; }
+  .br-chev { display: inline-flex; width: 16px; height: 16px; flex-shrink: 0; color: var(--text-secondary); transition: transform .12s ease; }
+  .br-chev::before { content: ""; width: 16px; height: 16px; background: currentColor; -webkit-mask: var(--chev) center / 16px no-repeat; mask: var(--chev) center / 16px no-repeat; }
+  .br-chev { --chev: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M6 4l4 4-4 4z'/%3E%3C/svg%3E"); }
+  .br-chev.open { transform: rotate(90deg); }
+  .br-row { display: flex; align-items: center; gap: 8px; min-height: 34px; padding: 4px 6px; margin: 0 -6px; min-width: 0; border-radius: 3px; cursor: pointer; }
+  .br-row:hover { background: var(--bg-hover); }
+  .br-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--vscode-editor-font-family, monospace); }
+  .br-tag { font-size: 11px; color: var(--text-secondary); flex-shrink: 0; }
+  .br-sync { margin-left: auto; }
+  .br-child { margin: 0 0 8px 14px; padding: 2px 0 2px 18px; border-left: 1px solid var(--border-color); display: flex; flex-direction: column; gap: 4px; font-size: 12px; }
+  .br-line { display: flex; align-items: center; gap: 8px; min-width: 0; }
+  .br-line span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .br-notes { display: flex; flex-wrap: wrap; gap: 0 16px; font-size: 11px; color: var(--text-secondary); padding-left: 17px; }
+  .br-notes .bad { color: var(--diff-del); }
+  @media (prefers-reduced-motion: reduce) { .br-chev { transition: none; } }
+
+  /* v10: flat branch rows, no nesting, no row borders */
+  .pr-row { align-items: flex-start; gap: 12px; padding: 9px 0; border-top: none; }
+  .pr-row .ci { margin-top: 5px; }
+  .pr-titleline { display: flex; align-items: center; gap: 8px; min-width: 0; }
+  .pr-meta { display: flex; flex-wrap: wrap; gap: 0 14px; margin-top: 1px; font-size: 11px; color: var(--text-secondary); }
+  .pr-branch { font-family: var(--vscode-editor-font-family, monospace); }
+  .pr-meta .bad { color: var(--diff-del); }
+
+  /* v11: GitHub-style list (octicons, bold titles, "opened by" meta, ref pills, status on the right) */
+  .gh-box { border: 1px solid var(--border-color); border-radius: 6px; overflow: hidden; min-width: 0; }
+  .gh-box-head { display: flex; align-items: center; gap: 8px; padding: 8px 12px; background: color-mix(in srgb, var(--text-primary) 5%, transparent); border-bottom: 1px solid var(--border-color); }
+  .gh-box.collapsed .gh-box-head { border-bottom: none; }
+  .gh-row { display: flex; align-items: flex-start; gap: 10px; padding: 12px 14px; border-top: 1px solid var(--border-color); }
+  .gh-row:first-child { border-top: none; }
+  .gh-ico { display: inline-flex; margin-top: 2px; color: var(--text-secondary); flex-shrink: 0; }
+  .gh-ico.open { color: var(--diff-add); }
+  .gh-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+  .gh-titleline { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+  .gh-title { font-weight: 600; overflow-wrap: anywhere; }
+  .gh-title.mono { font-family: var(--vscode-editor-font-family, monospace); font-weight: 500; }
+  .chip { font-size: 11px; line-height: 16px; padding: 0 7px; border-radius: 999px; border: 1px solid var(--border-color); color: var(--text-secondary); }
+  .chip.bad { color: var(--diff-del); border-color: color-mix(in srgb, var(--diff-del) 45%, transparent); }
+  .gh-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; font-size: 11px; color: var(--text-secondary); }
+  .ref { font-family: var(--vscode-editor-font-family, monospace); padding: 0 6px; border-radius: 4px; background: color-mix(in srgb, var(--text-primary) 10%, transparent); }
+  .gh-side { display: flex; align-items: center; gap: 12px; margin-top: 2px; font-size: 12px; color: var(--text-secondary); flex-shrink: 0; }
+  .gh-side > span { display: inline-flex; align-items: center; gap: 4px; }
+  .gh-ci.fail { color: var(--diff-del); }
 </style>
 </head>
 <body>
 
 <div class="dashboard">
-  <header class="header">
-    <h1>Workspace Dashboard</h1>
-    <div class="header-actions">
-      <button class="btn" id="btnRefresh">Refresh</button>
-      <button class="btn" id="btnNewFile">New File</button>
-      <button class="btn" id="btnOpenFolder">Open Folder</button>
+  <header class="page-head">
+    <div class="avatar" aria-hidden="true">YN</div>
+    <div class="page-id">
+      <h1 class="page-title">yourname</h1>
+      <div class="stat">github.com/yourname</div>
     </div>
+    <button class="btn btn-ghost" id="btnRefresh">Refresh</button>
   </header>
 
-  <section class="card card-contrib" id="cardContrib">
+  <section class="block" id="sectionGithub">
+    <h2 class="block-title">GitHub</h2>
+    <section class="status-strip" id="ghStrip"></section>
+    <section class="card card-contrib" id="cardContrib">
     <div class="card-header">
-      <span class="card-title">GitHub Contributions</span>
+      <span class="card-title">GitHub contributions</span>
+      <span class="stat" id="contribSummary"></span>
     </div>
     <div class="contrib-scroll">
       <div class="contrib-wrapper">
@@ -563,7 +401,7 @@
       </div>
     </div>
     <div class="contrib-footer">
-      <span id="contribSummary">Last 52 weeks activity</span>
+      <span>Last 52 weeks</span>
       <div class="legend">
         <span>Less</span>
         <span class="legend-cell level-NONE"></span>
@@ -572,47 +410,96 @@
         <span class="legend-cell level-THIRD_QUARTILE"></span>
         <span class="legend-cell level-FOURTH_QUARTILE"></span>
         <span>More</span>
+        <span class="legend-cell day-local legend-local"></span><span>Local only</span>
       </div>
     </div>
   </section>
+    <div class="card-header repo-head">
+      <div class="card-title-group">
+        <span class="card-title">Projects</span>
+        <span class="count" id="repoCount">0</span>
+      </div>
+    </div>
+    <div class="repo-grid" id="repoGrid"></div>
+    <button class="btn btn-ghost repo-toggle" id="repoToggle" hidden></button>
+  </section>
 
-  <div class="two-col-grid">
-    <!-- Source Control Card -->
+  <section class="block" id="sectionLocal">
+    <div class="header">
+    <div class="header-main">
+      <h2>Local workspace</h2>
+      
+      
+    </div>
+    <div class="header-actions">
+      <button class="btn" id="btnOpenFolder">Open Folder</button>
+      <button class="btn btn-primary" id="btnNewFile">New File</button>
+    </div>
+  </div>
+    <section class="card ws-card" id="wsCard">
+      <div class="ws-main">
+        <div class="ws-name-row">
+          <h3 class="ws-name" id="wsName"></h3>
+          <span class="branch-badge" id="gitBranchBadge" data-ux-tip="【新增】目前分支與 Ahead/Behind 同步狀態徽章（讀取 vscode.git HEAD）">
+        <svg width="11" height="11" viewBox="0 0 16 16" fill="currentColor"><path d="M11.5 3a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zm-7 0a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zm0 7a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zM4 6v4h1V6H4zm7 0v1.5A1.5 1.5 0 0 1 9.5 9H5v1h4.5A2.5 2.5 0 0 0 12 7.5V6h-1z"/></svg>
+        <span>main</span>
+        <span class="branch-sync">↑2 ↓1</span>
+      </span>
+        </div>
+        <div class="ws-path" id="wsPath"></div>
+        <div class="ws-commit" id="wsCommit"></div>
+        <div class="ws-facts" id="wsFacts"></div>
+        <div>
+          <div class="lang-bar" id="langBar"></div>
+          <div class="lang-legend" id="langLegend"></div>
+        </div>
+      </div>
+      <div class="ws-side">
+        <div class="ws-side-title">Recently modified</div>
+        <div class="ws-recent" id="wsRecent"></div>
+      </div>
+    </section>
+    <section class="status-strip" id="statusStrip"></section>
+    <section class="gh-box" id="cardPr">
+      <div class="gh-box-head">
+        <button class="icon-btn" id="prToggle" aria-label="Collapse or expand branches"><span class="br-chev open" id="prChev"></span></button>
+        <span class="card-title">Branches and pull requests</span>
+        <span class="count" id="prCount">0</span>
+      </div>
+      <div class="br-list" id="prList"></div>
+    </section>
+    <div class="two-col-grid">
     <section class="card card-panel" id="cardGit">
       <div class="card-header">
         <div class="card-title-group">
           <span class="card-title">Source Control</span>
-          <span class="branch-badge" id="gitBranchBadge" data-ux-tip="【新增】目前分支與 Ahead/Behind 同步狀態徽章（讀取 vscode.git HEAD）">
-            <svg width="11" height="11" viewBox="0 0 16 16" fill="currentColor"><path d="M11.5 3a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zm-7 0a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zm0 7a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zM4 6v4h1V6H4zm7 0v1.5A1.5 1.5 0 0 1 9.5 9H5v1h4.5A2.5 2.5 0 0 0 12 7.5V6h-1z"/></svg>
-            <span>main</span>
-            <span class="branch-sync">↑2 ↓1</span>
-          </span>
+          <span class="count" id="gitCount">0</span>
         </div>
         <div class="card-actions">
-          <button class="icon-btn" id="btnGitCollapseToggle" data-ux-tip="【新增】一鍵全部收合 / 全部展開（Source Control）"></button>
-          <button class="icon-btn" id="btnGitViewToggle" data-ux-tip="現有功能：Source Control 樹狀 / 清單循環切換"></button>
+          <button class="icon-btn" id="btnGitCollapseToggle" aria-label="Collapse or expand all" data-ux-tip="【新增】一鍵全部收合 / 全部展開（Source Control）"></button>
+          <button class="icon-btn" id="btnGitViewToggle" aria-label="Toggle tree or list" data-ux-tip="現有功能：Source Control 樹狀 / 清單循環切換"></button>
         </div>
       </div>
       <div class="vscode-tree" id="gitStatusContainer"></div>
     </section>
 
-    <!-- Todo Tree Card -->
     <section class="card card-panel" id="cardTodo">
       <div class="card-header">
         <div class="card-title-group">
           <span class="card-title">Todo Tree</span>
-          <span class="count-badge" id="todoCountBadge" data-ux-tip="【新增】Todo 總數徽章（會隨篩選即時更新）">0</span>
+          <span class="count" id="todoCount">0</span>
         </div>
         <div class="card-actions">
           <input type="text" class="filter-input" id="todoFilterInput" placeholder="Filter TODOs..." data-ux-tip="【新增】Todo 即時篩選框（輸入標籤、檔名或關鍵字過濾）" />
-          <button class="icon-btn" id="btnTodoCollapseToggle" data-ux-tip="【新增】一鍵全部收合 / 全部展開（Todo Tree）"></button>
-          <button class="icon-btn" id="btnTodoGroupToggle" data-ux-tip="現有功能：Todo Tree 依標籤分類排序切換"></button>
-          <button class="icon-btn" id="btnTodoViewToggle" data-ux-tip="現有功能：Todo Tree 樹狀 / 清單循環切換"></button>
+          <button class="icon-btn" id="btnTodoCollapseToggle" aria-label="Collapse or expand all" data-ux-tip="【新增】一鍵全部收合 / 全部展開（Todo Tree）"></button>
+          <button class="icon-btn" id="btnTodoGroupToggle" aria-label="Group by tag" data-ux-tip="現有功能：Todo Tree 依標籤分類排序切換"></button>
+          <button class="icon-btn" id="btnTodoViewToggle" aria-label="Toggle tree or list" data-ux-tip="現有功能：Todo Tree 樹狀 / 清單循環切換"></button>
         </div>
       </div>
       <div class="vscode-tree" id="todoTreeContainer"></div>
     </section>
   </div>
+  </section>
 </div>
 
 <div class="tooltip" id="tooltip"></div>
@@ -624,6 +511,7 @@
   const tooltip = document.getElementById('tooltip');
   const toastEl = document.getElementById('toast');
   let toastTimer = null;
+  let tipTimer = null;
 
   function showToast(msg) {
     toastEl.textContent = msg;
@@ -635,6 +523,8 @@
   function showTooltip(target, text) {
     tooltip.textContent = text;
     tooltip.style.opacity = '1';
+    clearTimeout(tipTimer);
+    tipTimer = setTimeout(hideTooltip, 2500); // taps on touch screens never fire mouseleave
     const rect = target.getBoundingClientRect();
     const tipWidth = tooltip.offsetWidth;
     const tipHeight = tooltip.offsetHeight;
@@ -684,13 +574,11 @@
     collapseAll: `<svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M9 9H4v1h5V9z"/><path d="M5 3l1-1h7l1 1v7l-1 1h-2v2l-1 1H3l-1-1V6l1-1h2V3zm1 2h4l1 1v4h2V3H6v2zm4 1H3v7h7V6z"/></svg>`,
     expandAll: `<svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M7 7V5H6v2H4v1h2v2h1V8h2V7H7z"/><path d="M5 3l1-1h7l1 1v7l-1 1h-2v2l-1 1H3l-1-1V6l1-1h2V3zm1 2h4l1 1v4h2V3H6v2zm4 1H3v7h7V6z"/></svg>`,
     openFile: `<svg width="13" height="13" viewBox="0 0 16 16" fill="currentColor"><path d="M13.5 1h-11l-.5.5v13l.5.5h11l.5-.5v-13l-.5-.5zM13 14H3V2h10v12zM5 4h6v1H5V4zm0 3h6v1H5V7zm0 3h4v1H5v-1z"/></svg>`,
-    plus: `<svg width="13" height="13" viewBox="0 0 16 16" fill="currentColor"><path d="M14 7v1H8v6H7V8H1V7h6V1h1v6h6z"/></svg>`,
-    minus: `<svg width="13" height="13" viewBox="0 0 16 16" fill="currentColor"><path d="M14 7v1H2V7h12z"/></svg>`,
     folder: `<svg width="14" height="14" viewBox="0 0 16 16" fill="#dcb67a"><path d="M14.5 3H7.71l-.85-.85L6.51 2h-5l-.5.5v11l.5.5h13l.5-.5v-10L14.5 3zm-.51 8.49V13h-12V7h4.49l.35-.15.86-.86H14v5.5zM6.51 6l-.35.15-.86.86H2v-4h4.29l.85.85.36.15H14v1H6.51z"/></svg>`,
-    file: `<svg width="14" height="14" viewBox="0 0 16 16" fill="#858585"><path d="M13.71 4.29l-3-3L10 1H4L3 2v12l1 1h9l1-1V5l-.29-.71zM13 14H4V2h5v4h4v8zm-3-9V2l3 3h-3z"/></svg>`,
-    todo: `<svg width="13" height="13" viewBox="0 0 16 16" fill="#cca700"><path d="M8 1a7 7 0 1 0 0 14A7 7 0 0 0 8 1zm0 13A6 6 0 1 1 8 2a6 6 0 0 1 0 12zm3.36-8.65l.7.71-4.71 4.71-2.71-2.71.71-.7 2 2 4.01-4.01z"/></svg>`,
-    fixme: `<svg width="13" height="13" viewBox="0 0 16 16" fill="#f14c4c"><path d="M8 1a7 7 0 1 0 0 14A7 7 0 0 0 8 1zm0 13A6 6 0 1 1 8 2a6 6 0 0 1 0 12zm-.5-9h1v4h-1V5zm0 5h1v1h-1v-1z"/></svg>`,
-    note: `<svg width="13" height="13" viewBox="0 0 16 16" fill="#3794ff"><path d="M8 1a7 7 0 1 0 0 14A7 7 0 0 0 8 1zm0 13A6 6 0 1 1 8 2a6 6 0 0 1 0 12zm-.5-7h1v4h-1V7zm0-2h1v1h-1V5z"/></svg>`
+    file: `<svg width="14" height="14" viewBox="0 0 16 16" fill="var(--text-secondary)"><path d="M13.71 4.29l-3-3L10 1H4L3 2v12l1 1h9l1-1V5l-.29-.71zM13 14H4V2h5v4h4v8zm-3-9V2l3 3h-3z"/></svg>`,
+    todo: `<svg width="13" height="13" viewBox="0 0 16 16" fill="var(--todo-color)"><path d="M8 1a7 7 0 1 0 0 14A7 7 0 0 0 8 1zm0 13A6 6 0 1 1 8 2a6 6 0 0 1 0 12zm3.36-8.65l.7.71-4.71 4.71-2.71-2.71.71-.7 2 2 4.01-4.01z"/></svg>`,
+    fixme: `<svg width="13" height="13" viewBox="0 0 16 16" fill="var(--fixme-color)"><path d="M8 1a7 7 0 1 0 0 14A7 7 0 0 0 8 1zm0 13A6 6 0 1 1 8 2a6 6 0 0 1 0 12zm-.5-9h1v4h-1V5zm0 5h1v1h-1v-1z"/></svg>`,
+    note: `<svg width="13" height="13" viewBox="0 0 16 16" fill="var(--note-color)"><path d="M8 1a7 7 0 1 0 0 14A7 7 0 0 0 8 1zm0 13A6 6 0 1 1 8 2a6 6 0 0 1 0 12zm-.5-7h1v4h-1V7zm0-2h1v1h-1V5z"/></svg>`
   };
 
   function getTodoTagIcon(tag) {
@@ -753,7 +641,7 @@
           const label = document.createElement('span');
           label.className = 'month-label';
           label.textContent = MONTH_NAMES[monthIndex];
-          label.style.left = `${weekIndex * 13}px`;
+          label.style.left = `${(weekIndex / data.weeks.length) * 100}%`;
           monthsRow.appendChild(label);
           lastMonth = monthIndex;
         }
@@ -762,23 +650,26 @@
       week.contributionDays.forEach((day) => {
         totalContributions += day.contributionCount;
         const cell = document.createElement('div');
-        cell.className = `day-cell level-${day.contributionLevel}`;
-        attachHoverTip(cell, `${day.contributionCount} contribution${day.contributionCount === 1 ? '' : 's'} on ${day.date}`);
+        cell.className = `day-cell level-${day.contributionLevel}${day.localOnly ? ' day-local' : ''}`;
+        attachHoverTip(cell, `${day.contributionCount} contribution${day.contributionCount === 1 ? '' : 's'} on ${day.date}${day.localOnly ? ' (local commits not pushed yet)' : ''}`);
         gridContainer.appendChild(cell);
       });
     });
 
-    document.getElementById('contribSummary').textContent = `${totalContributions} contributions in the last year`;
+    document.getElementById('contribSummary').textContent = `${totalContributions.toLocaleString()} contributions in the last year`;
+    // Show the most recent weeks first on narrow screens
+    document.querySelector('.contrib-scroll').scrollLeft = 99999;
   }
 
   // --- 2. Render Source Control ---
   function renderGitStatus(files) {
     currentGitFiles = files || [];
+    document.getElementById('gitCount').textContent = currentGitFiles.length;
     const container = document.getElementById('gitStatusContainer');
     container.innerHTML = '';
 
     if (currentGitFiles.length === 0) {
-      container.innerHTML = '<div style="color: var(--text-secondary); padding: 4px 8px;">No changes detected</div>';
+      container.innerHTML = '<div style="color: var(--text-secondary); padding: 4px 8px;">Working tree clean. No changes to commit.</div>';
       return;
     }
 
@@ -900,11 +791,11 @@
     const rightBox = document.createElement('div');
     rightBox.className = 'row-right';
 
-    // 【新增】Hover quick actions (Open File + Stage/Unstage)
-    const actionsBox = document.createElement('div');
-    actionsBox.className = 'row-actions';
-
+    // 【新增】Hover quick action (Open File)
     if (file.status !== 'D') {
+      const actionsBox = document.createElement('div');
+      actionsBox.className = 'row-actions';
+
       const openBtn = document.createElement('button');
       openBtn.className = 'row-action-btn';
       openBtn.innerHTML = ICONS.openFile;
@@ -914,26 +805,8 @@
         showToast(`開啟原檔：${file.path}`);
       });
       actionsBox.appendChild(openBtn);
+      rightBox.appendChild(actionsBox);
     }
-
-    const stageBtn = document.createElement('button');
-    stageBtn.className = 'row-action-btn';
-    stageBtn.innerHTML = file.staged ? ICONS.minus : ICONS.plus;
-    attachHoverTip(
-      stageBtn,
-      file.staged
-        ? '【新增】Hover 快速按鈕：取消暫存（Unstage）'
-        : '【新增】Hover 快速按鈕：加入暫存（Stage）'
-    );
-    stageBtn.addEventListener('click', (e) => {
-      e.stopPropagation();
-      file.staged = !file.staged;
-      hideTooltip();
-      showToast(file.staged ? `已暫存（Stage）：${file.path}` : `已取消暫存（Unstage）：${file.path}`);
-      renderGitStatus(currentGitFiles);
-    });
-    actionsBox.appendChild(stageBtn);
-    rightBox.appendChild(actionsBox);
 
     if (file.additions > 0 || file.deletions > 0) {
       const diffEl = document.createElement('span');
@@ -1003,8 +876,8 @@
 
   function renderTodoTree(todos) {
     currentTodos = todos || [];
+    document.getElementById('todoCount').textContent = currentTodos.length;
     const container = document.getElementById('todoTreeContainer');
-    const countBadge = document.getElementById('todoCountBadge');
     container.innerHTML = '';
 
     const q = todoFilterQuery.trim().toLowerCase();
@@ -1016,10 +889,8 @@
         )
       : currentTodos;
 
-    countBadge.textContent = `${filtered.length}`;
-
     if (filtered.length === 0) {
-      container.innerHTML = '<div style="color: var(--text-secondary); padding: 4px 8px;">No matching TODO comments</div>';
+      container.innerHTML = '<div style="color: var(--text-secondary); padding: 4px 8px;">No TODO comments match this filter.</div>';
       return;
     }
 
@@ -1138,6 +1009,14 @@
       desc.textContent = todo.text;
 
       todoRow.append(tagIcon, tagText, desc);
+      if (todo.issue) {
+        const stale = todo.issue.state === 'closed';
+        const chip = document.createElement('span');
+        chip.className = `issue-chip${stale ? ' stale' : ''}`;
+        chip.textContent = stale ? `#${todo.issue.number} closed` : `#${todo.issue.number}`;
+        attachHoverTip(chip, stale ? 'Issue is closed but this TODO is still in the code' : `Linked to issue #${todo.issue.number} (open)`);
+        todoRow.appendChild(chip);
+      }
 
       // 【新增】Full-text hover tooltip for truncated TODO items
       attachHoverTip(todoRow, `【新增】長文字 Hover 完整提示：${fileObj.path}:${todo.line} — ${todo.tag}: ${todo.text}`);
@@ -1244,6 +1123,204 @@
     renderTodoTree(currentTodos);
   });
 
+  // --- 4. Status tiles and branch/PR list ---
+  function makeEl(tag, cls, text) {
+    const e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text !== undefined) e.textContent = text;
+    return e;
+  }
+
+  function fillTiles(id, tiles) {
+    const strip = document.getElementById(id);
+    strip.innerHTML = '';
+    tiles.forEach((t) => {
+      const tile = makeEl('div', `tile ${t.cls}`);
+      tile.append(makeEl('div', 'tile-main', t.main), makeEl('div', 'tile-sub', t.sub));
+      strip.appendChild(tile);
+    });
+  }
+
+  function renderStatusStrip(weeks, files, branches, repos) {
+    const days = weeks.flatMap((w) => w.contributionDays);
+    const today = days[days.length - 1];
+    const noCommitToday = today && today.contributionCount === 0;
+    let i = days.length - (noCommitToday ? 2 : 1);
+    let streak = 0;
+    while (i >= 0 && days[i].contributionCount > 0) { streak++; i--; }
+
+    const reviews = branches.filter((b) => b.review).length;
+    const openPrs = repos.reduce((n, r) => n + r.prs, 0);
+    fillTiles('ghStrip', [
+      { cls: noCommitToday ? 'warn' : 'ok', main: `${streak}-day streak`, sub: noCommitToday ? 'No commit yet today' : 'Committed today' },
+      { cls: reviews ? 'info' : 'ok', main: `${reviews} review requested`, sub: 'Waiting on you' },
+      { cls: 'info', main: `${openPrs} open pull requests`, sub: `Across ${repos.filter((r) => r.prs).length} projects` }
+    ]);
+
+    const staged = files.filter((f) => f.staged).length;
+    const own = branches.filter((b) => !b.review);
+    const unpushed = own.reduce((n, b) => n + b.ahead, 0);
+    fillTiles('statusStrip', [
+      { cls: files.length ? 'info' : 'ok', main: `${files.length} uncommitted files`, sub: `${staged} staged` },
+      { cls: unpushed ? 'warn' : 'ok', main: `${unpushed} commits not pushed`, sub: `Across ${own.filter((b) => b.ahead).length} branches` }
+    ]);
+  }
+
+  let reposExpanded = false;
+
+  function renderRepos(repos) {
+    const grid = document.getElementById('repoGrid');
+    grid.innerHTML = '';
+    document.getElementById('repoCount').textContent = repos.length;
+
+    const LIMIT = 3;
+    const toggle = document.getElementById('repoToggle');
+    toggle.hidden = repos.length <= LIMIT;
+    toggle.textContent = reposExpanded ? 'Show fewer' : `Show all ${repos.length} projects`;
+    toggle.onclick = () => { reposExpanded = !reposExpanded; renderRepos(repos); };
+
+    (reposExpanded ? repos : repos.slice(0, LIMIT)).forEach((r) => {
+      const card = makeEl('div', `repo-card${r.current ? ' current' : ''}`);
+
+      const top = makeEl('div', 'repo-top');
+      const dot = makeEl('span', `ci ci-${r.ci}`);
+      attachHoverTip(dot, { pass: 'Checks passing', fail: 'Checks failing', pending: 'Checks running', none: 'No CI configured' }[r.ci]);
+      top.append(makeEl('span', 'repo-name', r.name), dot);
+
+      const spark = makeEl('div', 'spark');
+      const max = Math.max(...r.weekly, 1);
+      r.weekly.forEach((v) => {
+        const bar = document.createElement('i');
+        bar.style.setProperty('--h', `${(v / max) * 100}%`);
+        spark.appendChild(bar);
+      });
+      attachHoverTip(spark, `Commits per week, last ${r.weekly.length} weeks`);
+
+      const meta = makeEl('div', 'repo-meta');
+      const lang = makeEl('span', '', r.lang);
+      const langDot = makeEl('span', 'lang-dot');
+      langDot.style.setProperty('--c', r.langColor);
+      lang.prepend(langDot);
+      meta.append(lang, makeEl('span', '', `★ ${r.stars}`));
+      if (r.issues) meta.appendChild(makeEl('span', '', `${r.issues} issues`));
+      if (r.prs) meta.appendChild(makeEl('span', '', `${r.prs} PRs`));
+
+      const foot = makeEl('div', 'repo-foot');
+      foot.appendChild(makeEl('span', '', `Pushed ${r.pushed}`));
+      if (r.current) {
+        foot.appendChild(makeEl('span', 'repo-badge', 'Current workspace'));
+      }
+
+      card.append(top, makeEl('div', 'repo-desc', r.desc), spark, meta, foot);
+      grid.appendChild(card);
+    });
+  }
+
+  let prOpen = true;
+  const octicon = (d) => `<svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="${d}"/></svg>`;
+  const ICON = {
+    pr: 'M1.5 3.25a2.25 2.25 0 1 1 3 2.122v5.256a2.251 2.251 0 1 1-1.5 0V5.372A2.25 2.25 0 0 1 1.5 3.25Zm5.677-.177L9.573.677A.25.25 0 0 1 10 .854V2.5h1A2.5 2.5 0 0 1 13.5 5v5.628a2.251 2.251 0 1 1-1.5 0V5a1 1 0 0 0-1-1h-1v1.646a.25.25 0 0 1-.427.177L7.177 3.427a.25.25 0 0 1 0-.354ZM3.75 2.5a.75.75 0 1 0 0 1.5.75.75 0 0 0 0-1.5Zm0 9.5a.75.75 0 1 0 0 1.5.75.75 0 0 0 0-1.5Zm8.25.75a.75.75 0 1 0 1.5 0 .75.75 0 0 0-1.5 0Z',
+    branch: 'M9.5 3.25a2.25 2.25 0 1 1 3 2.122V6A2.5 2.5 0 0 1 10 8.5H6a1 1 0 0 0-1 1v1.128a2.251 2.251 0 1 1-1.5 0V5.372a2.25 2.25 0 1 1 1.5 0v1.836A2.493 2.493 0 0 1 6 7h4a1 1 0 0 0 1-1v-.628A2.25 2.25 0 0 1 9.5 3.25Zm-6 0a.75.75 0 1 0 1.5 0 .75.75 0 0 0-1.5 0Zm8.25-.75a.75.75 0 1 0 0 1.5.75.75 0 0 0 0-1.5ZM4.25 12a.75.75 0 1 0 0 1.5.75.75 0 0 0 0-1.5Z',
+    check: 'M13.78 4.22a.75.75 0 0 1 0 1.06l-7.25 7.25a.75.75 0 0 1-1.06 0L2.22 9.28a.75.75 0 0 1 1.06-1.06L6 10.94l6.72-6.72a.75.75 0 0 1 1.06 0Z',
+    x: 'M3.72 3.72a.75.75 0 0 1 1.06 0L8 6.94l3.22-3.22a.75.75 0 1 1 1.06 1.06L9.06 8l3.22 3.22a.75.75 0 1 1-1.06 1.06L8 9.06l-3.22 3.22a.75.75 0 0 1-1.06-1.06L6.94 8 3.72 4.78a.75.75 0 0 1 0-1.06Z',
+    dot: 'M8 4a4 4 0 1 1 0 8 4 4 0 0 1 0-8Z',
+    comment: 'M1 2.75C1 1.784 1.784 1 2.75 1h10.5c.966 0 1.75.784 1.75 1.75v7.5A1.75 1.75 0 0 1 13.25 12H9.06l-2.573 2.573A1.458 1.458 0 0 1 4 13.543V12H2.75A1.75 1.75 0 0 1 1 10.25Zm1.75-.25a.25.25 0 0 0-.25.25v7.5c0 .138.112.25.25.25h2a.75.75 0 0 1 .75.75v2.19l2.72-2.72a.749.749 0 0 1 .53-.22h4.5a.25.25 0 0 0 .25-.25v-7.5a.25.25 0 0 0-.25-.25Z'
+  };
+  const iconEl = (cls, d) => { const e = makeEl('span', cls); e.innerHTML = octicon(d); return e; };
+
+  function renderBranches(branches) {
+    const list = document.getElementById('prList');
+    list.innerHTML = '';
+    document.getElementById('prCount').textContent = branches.length;
+    list.hidden = !prOpen;
+    document.getElementById('cardPr').classList.toggle('collapsed', !prOpen);
+    document.getElementById('prChev').classList.toggle('open', prOpen);
+    document.getElementById('prToggle').onclick = () => { prOpen = !prOpen; renderBranches(branches); };
+    const ciInfo = { pass: [ICON.check, 'Checks passing', ''], fail: [ICON.x, 'Checks failing', ' fail'], pending: [ICON.dot, 'Checks running', ''] };
+
+    branches.forEach((b) => {
+      const row = makeEl('div', 'gh-row');
+      row.appendChild(iconEl(`gh-ico${b.pr ? ' open' : ''}`, b.pr ? ICON.pr : ICON.branch));
+
+      const main = makeEl('div', 'gh-main');
+      const titleLine = makeEl('div', 'gh-titleline');
+      titleLine.appendChild(makeEl('span', `gh-title${b.pr ? '' : ' mono'}`, b.pr ? b.pr.title : b.name));
+      if (b.current) titleLine.appendChild(makeEl('span', 'chip', 'current'));
+      if (b.pr && b.pr.note) titleLine.appendChild(makeEl('span', `chip${b.pr.ci === 'fail' ? ' bad' : ''}`, b.pr.note));
+      if (!b.pr) titleLine.appendChild(makeEl('span', 'chip', 'No pull request'));
+
+      const meta = makeEl('div', 'gh-meta');
+      if (b.pr) {
+        meta.appendChild(makeEl('span', '', `#${b.pr.number} opened ${b.pr.opened} by ${b.review ? b.author : 'yourname'}`));
+        meta.appendChild(makeEl('span', 'ref', b.name));
+      }
+      if (!b.review) meta.appendChild(makeEl('span', '', `${b.ahead} ahead, ${b.behind} behind main`));
+      main.append(titleLine, meta);
+      row.appendChild(main);
+
+      if (b.pr) {
+        const side = makeEl('div', 'gh-side');
+        if (b.pr.comments) {
+          const c = makeEl('span', '');
+          c.append(iconEl('', ICON.comment), String(b.pr.comments));
+          side.appendChild(c);
+        }
+        const [d, tip, extra] = ciInfo[b.pr.ci];
+        const ci = iconEl(`gh-ci${extra}`, d);
+        attachHoverTip(ci, tip);
+        side.appendChild(ci);
+        row.appendChild(side);
+      }
+      list.appendChild(row);
+    });
+  }
+
+  function renderWorkspace(ws) {
+    document.getElementById('wsName').textContent = ws.name;
+    document.getElementById('wsPath').textContent = ws.path;
+
+    const commit = document.getElementById('wsCommit');
+    commit.innerHTML = '';
+    commit.append(makeEl('div', 'ws-commit-msg', ws.commit.message), makeEl('div', 'ws-commit-sub', `${ws.commit.hash}  ${ws.commit.when}`));
+
+    const facts = document.getElementById('wsFacts');
+    facts.innerHTML = '';
+    [[ws.files.toLocaleString(), 'files'], [ws.lines.toLocaleString(), 'lines'], [ws.editors, 'editors open']].forEach(([n, label]) => {
+      const f = makeEl('span');
+      f.append(makeEl('b', '', String(n)), ` ${label}`);
+      facts.appendChild(f);
+    });
+
+    // Neutral shades only: the languages are told apart by lightness and the legend
+    const shades = [70, 45, 28, 16];
+    const bar = document.getElementById('langBar');
+    const legend = document.getElementById('langLegend');
+    bar.innerHTML = '';
+    legend.innerHTML = '';
+    ws.langs.forEach(([name, pct], idx) => {
+      const color = `color-mix(in srgb, var(--text-primary) ${shades[Math.min(idx, shades.length - 1)]}%, transparent)`;
+      const seg = document.createElement('i');
+      seg.style.flex = `${pct} 0 0`;
+      seg.style.setProperty('--c', color);
+      bar.appendChild(seg);
+      const item = makeEl('span');
+      const sw = document.createElement('i');
+      sw.style.setProperty('--c', color);
+      item.append(sw, `${name} ${pct}%`);
+      legend.appendChild(item);
+    });
+
+    const recent = document.getElementById('wsRecent');
+    recent.innerHTML = '';
+    ws.recent.forEach((r) => {
+      const slash = r.path.lastIndexOf('/');
+      const row = makeEl('div', 'recent-row');
+      row.append(makeEl('span', 'recent-name', r.path.slice(slash + 1)), makeEl('span', 'recent-dir', r.path.slice(0, slash)), makeEl('span', 'recent-when', r.when));
+      row.addEventListener('click', () => showToast(`Open in editor: ${r.path}`));
+      recent.appendChild(row);
+    });
+  }
+
   // --- Initial Mock Data for Preview ---
   (function loadMockPreview() {
     const levels = ['NONE', 'FIRST_QUARTILE', 'SECOND_QUARTILE', 'THIRD_QUARTILE', 'FOURTH_QUARTILE'];
@@ -1266,20 +1343,60 @@
       mockWeeks.push({ contributionDays: days });
     }
 
+    const flat = mockWeeks.flatMap((w) => w.contributionDays);
+    flat.forEach((d, idx) => {
+      const back = flat.length - 1 - idx;
+      if (back === 0) { d.contributionCount = 0; d.contributionLevel = 'NONE'; }
+      else if (back <= 12) {
+        if (d.contributionCount === 0) { d.contributionCount = 2; d.contributionLevel = 'FIRST_QUARTILE'; }
+        d.localOnly = back <= 2;
+      }
+    });
     renderContributions({ weeks: mockWeeks });
 
-    renderGitStatus([
+    const mockBranches = [
+      { name: 'feat/dashboard-v2', current: true, ahead: 2, behind: 1, pr: { number: 42, title: 'Integrate GitHub and local data', ci: 'pass', note: 'Awaiting your reply', opened: '2 days ago', comments: 1 } },
+      { name: 'fix/git-refresh', ahead: 1, behind: 0, pr: { number: 38, title: 'Debounce file watcher', ci: 'fail', note: 'Lint failed', opened: '4 days ago', comments: 0 } },
+      { name: 'chore/deps', ahead: 2, behind: 0, pr: null },
+      { name: 'alice/todo-links', review: true, author: 'alice', ahead: 0, behind: 0, pr: { number: 51, title: 'Link TODO comments to issues', ci: 'pending', note: 'Review requested', opened: '1 day ago', comments: 3 } }
+    ];
+    const mockFiles = [
       { path: 'src/services/githubApi.ts', status: 'A', additions: 65, deletions: 0, staged: true },
       { path: 'package.json', status: 'M', additions: 12, deletions: 3, staged: true },
       { path: 'src/panels/welcomePanel.ts', status: 'M', additions: 42, deletions: 11, staged: false },
       { path: 'src/services/dashboardData.ts', status: 'U', additions: 88, deletions: 0, staged: false },
       { path: 'media/dashboard.css', status: 'M', additions: 19, deletions: 5, staged: false },
       { path: 'src/legacy/oldHelper.ts', status: 'D', additions: 0, deletions: 64, staged: false }
-    ]);
+    ];
+    const mockRepos = [
+      { name: 'welcome-panel', desc: 'VS Code dashboard that joins GitHub and local project data', lang: 'TypeScript', langColor: '#3178c6', stars: 12, issues: 3, prs: 2, ci: 'pass', pushed: '2 hours ago', weekly: [2,4,3,6,5,8,7,9,6,10,8,12], current: true, local: true },
+      { name: 'api-gateway', desc: 'Rate limiting and auth gateway for internal services', lang: 'Go', langColor: '#00add8', stars: 31, issues: 7, prs: 1, ci: 'fail', pushed: '1 day ago', weekly: [5,3,6,2,4,7,3,5,2,6,4,3], local: true },
+      { name: 'dotfiles', desc: 'Shell, editor and terminal setup', lang: 'Shell', langColor: '#89e051', stars: 4, issues: 0, prs: 0, ci: 'none', pushed: '3 days ago', weekly: [0,1,0,0,2,0,1,0,0,1,0,2], local: true },
+      { name: 'notes-cli', desc: 'Plain-text note taking from the terminal', lang: 'Rust', langColor: '#dea584', stars: 18, issues: 2, prs: 0, ci: 'pass', pushed: '6 days ago', weekly: [1,0,2,3,1,0,4,2,1,0,2,1] },
+      { name: 'blog', desc: 'Personal site and writing archive', lang: 'Astro', langColor: '#ff5d01', stars: 2, issues: 0, prs: 0, ci: 'pending', pushed: '2 weeks ago', weekly: [0,0,1,0,0,2,0,0,1,0,0,0] },
+      { name: 'ml-playground', desc: 'Notebooks and experiments for small models', lang: 'Python', langColor: '#3572a5', stars: 9, issues: 1, prs: 0, ci: 'none', pushed: '1 month ago', weekly: [3,2,0,1,0,0,0,0,0,0,0,0] }
+    ];
+    renderStatusStrip(mockWeeks, mockFiles, mockBranches, mockRepos);
+    renderRepos(mockRepos);
+    renderWorkspace({
+      name: 'welcome-panel', path: '~/dev/welcome-panel',
+      commit: { hash: 'a3f9c21', message: 'feat: add branch and PR overview', when: '2 hours ago' },
+      files: 184, lines: 12400, editors: 3,
+      langs: [['TypeScript', 72], ['CSS', 14], ['JSON', 9], ['Other', 5]],
+      recent: [
+        { path: 'src/panels/welcomePanel.ts', when: '12 min ago' },
+        { path: 'src/services/dashboardData.ts', when: '40 min ago' },
+        { path: 'media/dashboard.css', when: '1 hour ago' },
+        { path: 'package.json', when: '3 hours ago' }
+      ]
+    });
+    renderBranches(mockBranches);
+
+    renderGitStatus(mockFiles);
 
     renderTodoTree([
-      { file: 'src/panels/welcomePanel.ts', line: 42, tag: 'TODO', text: 'Add debounced file watcher for auto Git refresh and also verify very long description truncation with hover tooltip preview' },
-      { file: 'src/panels/welcomePanel.ts', line: 89, tag: 'FIXME', text: 'Handle empty workspace folder gracefully when switching branches or opening multi-root workspaces' },
+      { file: 'src/panels/welcomePanel.ts', line: 42, tag: 'TODO', issue: { number: 118, state: 'open' }, text: 'Add debounced file watcher for auto Git refresh and also verify very long description truncation with hover tooltip preview' },
+      { file: 'src/panels/welcomePanel.ts', line: 89, tag: 'FIXME', issue: { number: 104, state: 'closed' }, text: 'Handle empty workspace folder gracefully when switching branches or opening multi-root workspaces' },
       { file: 'src/services/githubApi.ts', line: 15, tag: 'NOTE', text: 'Uses VS Code built-in GitHub authentication session with read:user scope' },
       { file: 'media/dashboard.ts', line: 120, tag: 'TODO', text: 'Persist view mode state with vscode.setState across tab switches' }
     ]);
