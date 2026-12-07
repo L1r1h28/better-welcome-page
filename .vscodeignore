@@ -7,3 +7,4 @@ tsconfig.json
 tsconfig.webview.json
 **/*.map
 **/*.ts
+images/icon.svg

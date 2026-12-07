@@ -2,7 +2,8 @@
   "name": "better-welcome-page",
   "displayName": "Better Welcome Page",
   "description": "A workspace dashboard welcome page featuring GitHub Contributions, Source Control, and Todo Tree",
-  "version": "0.1.0",
+  "version": "0.1.1",
+  "icon": "images/icon.png",
   "publisher": "L1r1h28",
   "license": "MIT",
   "repository": {

@@ -91,6 +91,8 @@ export class WelcomePanel {
             }
         );
 
+        panel.iconPath = vscode.Uri.joinPath(context.extensionUri, 'images', 'icon.png');
+
         WelcomePanel.currentPanel = new WelcomePanel(panel, context);
     }
 
