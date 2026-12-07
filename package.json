@@ -2,7 +2,7 @@
   "name": "better-welcome-page",
   "displayName": "Better Welcome Page",
   "description": "A workspace dashboard welcome page featuring GitHub Contributions, Source Control, and Todo Tree",
-  "version": "0.0.1",
+  "version": "0.1.0",
   "publisher": "L1r1h28",
   "license": "MIT",
   "repository": {
@@ -59,6 +59,16 @@
           "type": "boolean",
           "default": true,
           "description": "Show the GitHub Contributions panel."
+        },
+        "betterWelcome.panels.githubProjects": {
+          "type": "boolean",
+          "default": true,
+          "description": "Show the GitHub Projects section."
+        },
+        "betterWelcome.panels.branchesAndPrs": {
+          "type": "boolean",
+          "default": true,
+          "description": "Show the Branches and pull requests section."
         },
         "betterWelcome.panels.sourceControl": {
           "type": "boolean",

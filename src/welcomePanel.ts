@@ -1,4 +1,28 @@
 import * as vscode from 'vscode';
+import {
+    buildLocalContributionCalendar,
+    fetchGitHubDashboardData,
+    GitHubDashboardData,
+    mergeLocalOnlyCommits,
+    signInGitHubSession
+} from './githubService';
+import {
+    BranchItem,
+    DashboardPayload,
+    DashboardSettings,
+    DashboardViewState,
+    GitBranchInfo,
+    GitFileItem,
+    TodoItem
+} from './types';
+import {
+    getBranchesAndPrs,
+    getGitRemoteSlug,
+    getLocalContributionDates,
+    getRecentWorkspaces,
+    getUnpushedCommitDates,
+    getWorkspaceOverview
+} from './workspaceService';
 
 // Minimal type definitions for VS Code's built-in vscode.git extension API (v1)
 interface GitExtension {
@@ -32,64 +56,6 @@ interface GitRepositoryState {
 interface GitChange {
     uri: vscode.Uri;
     status: number;
-}
-
-export interface ContributionDay {
-    date: string;
-    contributionCount: number;
-    contributionLevel: 'NONE' | 'FIRST_QUARTILE' | 'SECOND_QUARTILE' | 'THIRD_QUARTILE' | 'FOURTH_QUARTILE';
-}
-
-export interface ContributionWeek {
-    contributionDays: ContributionDay[];
-}
-
-export interface GitFileItem {
-    path: string;
-    status: 'M' | 'U' | 'A' | 'D';
-    additions: number;
-    deletions: number;
-    staged: boolean;
-}
-
-export interface TodoItem {
-    file: string;
-    line: number;
-    tag: string;
-    text: string;
-}
-
-export interface DashboardSettings {
-    fontSize: number;
-    panels: {
-        githubContributions: boolean;
-        sourceControl: boolean;
-        todoTree: boolean;
-    };
-    todoTags: string[];
-}
-
-export interface GitBranchInfo {
-    name: string;
-    ahead: number;
-    behind: number;
-}
-
-export interface DashboardViewState {
-    gitViewMode?: 'tree' | 'list';
-    todoViewMode?: 'tree' | 'list';
-    todoGroupByTag?: boolean;
-}
-
-export interface DashboardPayload {
-    contributions: { weeks: ContributionWeek[] } | null;
-    githubAuthStatus?: 'ok' | 'unauthenticated' | 'error';
-    githubAuthMessage?: string;
-    gitBranch: GitBranchInfo | null;
-    gitFiles: GitFileItem[];
-    todos: TodoItem[];
-    settings: DashboardSettings;
-    viewState: DashboardViewState;
 }
 
 export class WelcomePanel {
@@ -166,14 +132,26 @@ export class WelcomePanel {
                         case 'refreshDashboard':
                             await this.refreshData();
                             break;
-                        case 'signInGitHub':
-                            await this._signInGitHub();
+                        case 'signInGitHub': {
+                            const ok = await signInGitHubSession();
+                            if (ok) {
+                                await this.refreshData();
+                            }
                             break;
+                        }
                         case 'newFile':
                             await vscode.commands.executeCommand('workbench.action.files.newUntitledFile');
                             break;
                         case 'openFolder':
                             await vscode.commands.executeCommand('workbench.action.files.openFolder');
+                            break;
+                        case 'openWorkspaceFolder':
+                            if (typeof message.uri === 'string' && message.uri) {
+                                await vscode.commands.executeCommand(
+                                    'vscode.openFolder',
+                                    vscode.Uri.parse(message.uri)
+                                );
+                            }
                             break;
                         case 'openFile':
                             await this._openWorkspaceFile(message.path);
@@ -209,6 +187,8 @@ export class WelcomePanel {
             fontSize,
             panels: {
                 githubContributions: config.get<boolean>('panels.githubContributions', true),
+                githubProjects: config.get<boolean>('panels.githubProjects', true),
+                branchesAndPrs: config.get<boolean>('panels.branchesAndPrs', true),
                 sourceControl: config.get<boolean>('panels.sourceControl', true),
                 todoTree: config.get<boolean>('panels.todoTree', true)
             },
@@ -226,31 +206,89 @@ export class WelcomePanel {
             return;
         }
         try {
-            console.log('Refreshing dashboard data...');
             const fullSettings = this._getSettings();
-            let githubAuthStatus: DashboardPayload['githubAuthStatus'] = 'ok';
-            let githubAuthMessage: string | undefined;
+            const rootFolder = vscode.workspace.workspaceFolders?.[0];
+            const hasWorkspace = !!rootFolder;
+            const rootPath = rootFolder?.uri.fsPath;
+            const currentRepoSlug = rootPath ? await getGitRemoteSlug(rootPath) : null;
 
-            const [contributions, gitResult, todos] = await Promise.all([
-                fullSettings.panels.githubContributions
-                    ? this._fetchGitHubContributions(false).catch((err) => {
-                          console.warn('GitHub contributions skipped:', err?.message ?? err);
-                          if (err?.message === 'GITHUB_AUTH_REQUIRED') {
-                              githubAuthStatus = 'unauthenticated';
-                          } else {
-                              githubAuthStatus = 'error';
-                              githubAuthMessage = err?.message ?? String(err);
-                          }
-                          return null;
-                      })
-                    : Promise.resolve(null),
-                fullSettings.panels.sourceControl
+            const ghPromise: Promise<GitHubDashboardData> =
+                fullSettings.panels.githubContributions ||
+                fullSettings.panels.githubProjects ||
+                fullSettings.panels.branchesAndPrs
+                    ? fetchGitHubDashboardData({
+                          fetchContributions: fullSettings.panels.githubContributions,
+                          fetchProjects: fullSettings.panels.githubProjects,
+                          fetchPrs: fullSettings.panels.branchesAndPrs && hasWorkspace,
+                          currentRepoSlug
+                      }).catch((err): GitHubDashboardData => ({
+                          profile: null,
+                          contributions: null,
+                          repos: [],
+                          reviewRequestedCount: 0,
+                          currentRepoPrs: [],
+                          authStatus: 'error',
+                          authMessage: err?.message ?? String(err)
+                      }))
+                    : Promise.resolve({
+                          profile: null,
+                          contributions: null,
+                          repos: [],
+                          reviewRequestedCount: 0,
+                          currentRepoPrs: [],
+                          authStatus: 'ok'
+                      });
+
+            const [
+                ghData,
+                gitResult,
+                todos,
+                workspaceOverview,
+                recentWorkspaces,
+                unpushedDates
+            ] = await Promise.all([
+                ghPromise,
+                hasWorkspace && fullSettings.panels.sourceControl
                     ? this._getWorkspaceGitStatus()
                     : Promise.resolve({ branch: null, files: [] }),
-                fullSettings.panels.todoTree
+                hasWorkspace && fullSettings.panels.todoTree
                     ? this._scanWorkspaceTodos(fullSettings)
-                    : Promise.resolve([])
+                    : Promise.resolve([]),
+                rootFolder ? getWorkspaceOverview(rootFolder) : Promise.resolve(null),
+                !hasWorkspace ? getRecentWorkspaces() : Promise.resolve([]),
+                rootPath && fullSettings.panels.githubContributions
+                    ? getUnpushedCommitDates(rootPath)
+                    : Promise.resolve(new Set<string>())
             ]);
+
+            if (this._isDisposed) {
+                return;
+            }
+
+            let contributions = ghData.contributions;
+            let contributionsSource: DashboardPayload['contributionsSource'] = contributions ? 'github' : 'none';
+
+            if (contributions && unpushedDates.size > 0) {
+                contributions = {
+                    weeks: mergeLocalOnlyCommits(contributions.weeks, unpushedDates)
+                };
+            } else if (
+                !contributions &&
+                ghData.authStatus === 'unauthenticated' &&
+                fullSettings.panels.githubContributions &&
+                rootPath
+            ) {
+                const localDates = await getLocalContributionDates(rootPath);
+                if (localDates.size > 0) {
+                    contributions = buildLocalContributionCalendar(localDates);
+                    contributionsSource = 'local';
+                }
+            }
+
+            let branches: BranchItem[] = [];
+            if (rootPath && fullSettings.panels.branchesAndPrs) {
+                branches = await getBranchesAndPrs(rootPath, ghData.currentRepoPrs);
+            }
 
             if (this._isDisposed) {
                 return;
@@ -259,9 +297,17 @@ export class WelcomePanel {
             const viewState = this._context.globalState.get<DashboardViewState>('dashboardViewState', {});
 
             const payload: DashboardPayload = {
+                hasWorkspace,
+                githubProfile: ghData.profile,
                 contributions,
-                githubAuthStatus,
-                githubAuthMessage,
+                contributionsSource,
+                githubAuthStatus: ghData.authStatus,
+                githubAuthMessage: ghData.authMessage,
+                githubReviewRequestedCount: ghData.reviewRequestedCount,
+                githubRepos: ghData.repos,
+                workspaceOverview,
+                recentWorkspaces,
+                branches,
                 gitBranch: gitResult.branch,
                 gitFiles: gitResult.files,
                 todos,
@@ -272,21 +318,13 @@ export class WelcomePanel {
                 },
                 viewState
             };
+
             this._panel.webview.postMessage({
                 command: 'updateDashboard',
                 payload
             });
         } catch (err) {
             console.error('Failed to refresh dashboard:', err);
-        }
-    }
-
-    private async _signInGitHub(): Promise<void> {
-        try {
-            await vscode.authentication.getSession('github', ['read:user'], { createIfNone: true });
-            await this.refreshData();
-        } catch (err: any) {
-            vscode.window.showWarningMessage(`GitHub sign-in cancelled or failed: ${err?.message ?? err}`);
         }
     }
 
@@ -318,59 +356,6 @@ export class WelcomePanel {
             editor.selection = new vscode.Selection(pos, pos);
             editor.revealRange(new vscode.Range(pos, pos), vscode.TextEditorRevealType.InCenter);
         }
-    }
-
-    private async _fetchGitHubContributions(interactive = false): Promise<{ weeks: ContributionWeek[] }> {
-        const session = await vscode.authentication.getSession(
-            'github',
-            ['read:user'],
-            interactive ? { createIfNone: true } : { silent: true }
-        );
-        if (!session) {
-            throw new Error('GITHUB_AUTH_REQUIRED');
-        }
-
-        const query = `
-            query {
-                viewer {
-                    contributionsCollection {
-                        contributionCalendar {
-                            weeks {
-                                contributionDays {
-                                    date
-                                    contributionCount
-                                    contributionLevel
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        `;
-
-        const res = await fetch('https://api.github.com/graphql', {
-            method: 'POST',
-            headers: {
-                'Authorization': `Bearer ${session.accessToken}`,
-                'Content-Type': 'application/json',
-                'User-Agent': 'VSCode-Better-Welcome-Page'
-            },
-            body: JSON.stringify({ query })
-        });
-
-        if (!res.ok) {
-            throw new Error(`GitHub GraphQL error: ${res.status}`);
-        }
-
-        const json: any = await res.json();
-        if (json.errors?.length) {
-            throw new Error(json.errors[0].message || 'GitHub GraphQL returned an error');
-        }
-        const weeks = json.data?.viewer?.contributionsCollection?.contributionCalendar?.weeks;
-        if (!weeks) {
-            throw new Error('Unexpected GitHub GraphQL response');
-        }
-        return { weeks };
     }
 
     private async _getGitApi(): Promise<GitAPI | undefined> {
@@ -415,9 +400,6 @@ export class WelcomePanel {
     }
 
     private _mapGitStatus(status: number, staged: boolean): GitFileItem['status'] {
-        // vscode.git Status enum:
-        // 0: INDEX_MODIFIED, 1: INDEX_ADDED, 2: INDEX_DELETED, 3: INDEX_RENAMED, 4: INDEX_COPIED
-        // 5: MODIFIED, 6: DELETED, 7: UNTRACKED
         if (status === 7) {
             return 'U';
         }
@@ -670,79 +652,148 @@ export class WelcomePanel {
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src ${webview.cspSource} 'unsafe-inline'; script-src 'nonce-${nonce}';">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src ${webview.cspSource} https: data:; style-src ${webview.cspSource} 'unsafe-inline'; script-src 'nonce-${nonce}';">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <link href="${styleUri}" rel="stylesheet">
   <title>Workspace Dashboard</title>
 </head>
 <body>
   <div class="dashboard">
-    <header class="header">
-      <h1>Workspace Dashboard</h1>
-      <div class="header-actions">
-        <button class="btn" id="btnRefresh">Refresh</button>
-        <button class="btn" id="btnNewFile">New File</button>
-        <button class="btn" id="btnOpenFolder">Open Folder</button>
+    <header class="page-head">
+      <div class="avatar" id="pageAvatar" aria-hidden="true">GH</div>
+      <div class="page-id">
+        <h1 class="page-title" id="pageTitle">Workspace Home</h1>
+        <div class="stat" id="pageSubtitle"></div>
       </div>
+      <button class="btn" id="btnSignInGithub" hidden>Connect GitHub</button>
+      <button class="btn btn-ghost" id="btnRefresh">Refresh</button>
     </header>
 
-    <section class="card card-contrib" id="cardContrib">
-      <div class="card-header">
-        <span class="card-title">GitHub Contributions</span>
-      </div>
-      <div class="contrib-scroll">
-        <div class="contrib-wrapper">
-          <div class="months-row" id="monthsRow"></div>
-          <div class="days-col">
-            <span></span><span>Mon</span><span></span><span>Wed</span><span></span><span>Fri</span><span></span>
+    <section class="block" id="sectionGithub">
+      <h2 class="block-title">GitHub</h2>
+      <section class="status-strip" id="ghStrip"></section>
+      <section class="card card-contrib" id="cardContrib">
+        <div class="card-header">
+          <span class="card-title" id="contribTitle">GitHub contributions</span>
+          <span class="stat" id="contribSummary"></span>
+        </div>
+        <div class="contrib-scroll">
+          <div class="contrib-wrapper">
+            <div class="months-row" id="monthsRow"></div>
+            <div class="days-col">
+              <span></span><span>Mon</span><span></span><span>Wed</span><span></span><span>Fri</span><span></span>
+            </div>
+            <div class="grid-container" id="gridContainer"></div>
           </div>
-          <div class="grid-container" id="gridContainer"></div>
+        </div>
+        <div class="contrib-footer">
+          <span>Last 52 weeks</span>
+          <div class="legend">
+            <span>Less</span>
+            <span class="legend-cell level-NONE"></span>
+            <span class="legend-cell level-FIRST_QUARTILE"></span>
+            <span class="legend-cell level-SECOND_QUARTILE"></span>
+            <span class="legend-cell level-THIRD_QUARTILE"></span>
+            <span class="legend-cell level-FOURTH_QUARTILE"></span>
+            <span>More</span>
+            <span class="legend-cell day-local legend-local"></span><span>Local only</span>
+          </div>
+        </div>
+      </section>
+      <div class="card-header repo-head" id="repoHead">
+        <div class="card-title-group">
+          <span class="card-title">Projects</span>
+          <span class="count" id="repoCount">0</span>
         </div>
       </div>
-      <div class="contrib-footer">
-        <span id="contribSummary">Last 52 weeks activity</span>
-        <div class="legend">
-          <span>Less</span>
-          <span class="legend-cell level-NONE"></span>
-          <span class="legend-cell level-FIRST_QUARTILE"></span>
-          <span class="legend-cell level-SECOND_QUARTILE"></span>
-          <span class="legend-cell level-THIRD_QUARTILE"></span>
-          <span class="legend-cell level-FOURTH_QUARTILE"></span>
-          <span>More</span>
-        </div>
-      </div>
+      <div class="repo-grid" id="repoGrid"></div>
+      <button class="btn btn-ghost repo-toggle" id="repoToggle" hidden></button>
     </section>
 
-    <div class="two-col-grid">
-      <section class="card card-panel" id="cardGit">
+    <section class="block" id="sectionLocal">
+      <div class="header">
+        <div class="header-main">
+          <h2>Local workspace</h2>
+        </div>
+        <div class="header-actions">
+          <button class="btn" id="btnOpenFolder">Open Folder</button>
+          <button class="btn btn-primary" id="btnNewFile">New File</button>
+        </div>
+      </div>
+
+      <section class="card" id="recentWorkspacesCard" hidden>
         <div class="card-header">
           <div class="card-title-group">
-            <span class="card-title">Source Control</span>
-            <span class="branch-badge" id="gitBranchBadge" style="display: none;"></span>
-          </div>
-          <div class="card-actions">
-            <button class="icon-btn" id="btnGitCollapseToggle" title="Collapse All" aria-label="Collapse or expand all Source Control groups"></button>
-            <button class="icon-btn" id="btnGitViewToggle" title="View as List" aria-label="Toggle Source Control view mode"></button>
+            <span class="card-title">Recent workspaces</span>
+            <span class="count" id="recentWorkspacesCount">0</span>
           </div>
         </div>
-        <div class="vscode-tree" id="gitStatusContainer"></div>
+        <div class="ws-recent" id="recentWorkspacesList"></div>
       </section>
 
-      <section class="card card-panel" id="cardTodo">
-        <div class="card-header">
-          <div class="card-title-group">
-            <span class="card-title">Todo Tree</span>
+      <section class="card ws-card" id="wsCard">
+        <div class="ws-main">
+          <div class="ws-name-row">
+            <h3 class="ws-name" id="wsName"></h3>
+            <span class="branch-badge" id="gitBranchBadge" style="display: none;"></span>
           </div>
-          <div class="card-actions">
-            <input type="text" class="filter-input" id="todoFilterInput" placeholder="Filter TODOs..." aria-label="Filter TODO items" />
-            <button class="icon-btn" id="btnTodoCollapseToggle" title="Collapse All" aria-label="Collapse or expand all Todo Tree groups"></button>
-            <button class="icon-btn" id="btnTodoGroupToggle" title="Group by Tag" aria-label="Toggle Group Todo Tree by Tag"></button>
-            <button class="icon-btn" id="btnTodoViewToggle" title="View as List" aria-label="Toggle Todo Tree view mode"></button>
+          <div class="ws-path" id="wsPath"></div>
+          <div class="ws-commit" id="wsCommit"></div>
+          <div class="ws-facts" id="wsFacts"></div>
+          <div>
+            <div class="lang-bar" id="langBar"></div>
+            <div class="lang-legend" id="langLegend"></div>
           </div>
         </div>
-        <div class="vscode-tree" id="todoTreeContainer"></div>
+        <div class="ws-side">
+          <div class="ws-side-title">Recently modified</div>
+          <div class="ws-recent" id="wsRecent"></div>
+        </div>
       </section>
-    </div>
+
+      <section class="status-strip" id="statusStrip"></section>
+
+      <section class="gh-box" id="cardPr">
+        <div class="gh-box-head">
+          <button class="icon-btn" id="prToggle" aria-label="Collapse or expand branches"><span class="br-chev open" id="prChev"></span></button>
+          <span class="card-title">Branches and pull requests</span>
+          <span class="count" id="prCount">0</span>
+        </div>
+        <div class="br-list" id="prList"></div>
+      </section>
+
+      <div class="two-col-grid">
+        <section class="card card-panel" id="cardGit">
+          <div class="card-header">
+            <div class="card-title-group">
+              <span class="card-title">Source Control</span>
+              <span class="count" id="gitCount">0</span>
+            </div>
+            <div class="card-actions">
+              <button class="icon-btn" id="btnGitCollapseToggle" aria-label="Collapse or expand all Source Control groups"></button>
+              <button class="icon-btn" id="btnGitViewToggle" aria-label="Toggle Source Control tree or list"></button>
+            </div>
+          </div>
+          <div class="vscode-tree" id="gitStatusContainer"></div>
+        </section>
+
+        <section class="card card-panel" id="cardTodo">
+          <div class="card-header">
+            <div class="card-title-group">
+              <span class="card-title">Todo Tree</span>
+              <span class="count" id="todoCount">0</span>
+            </div>
+            <div class="card-actions">
+              <input type="text" class="filter-input" id="todoFilterInput" placeholder="Filter TODOs..." aria-label="Filter TODO items" />
+              <button class="icon-btn" id="btnTodoCollapseToggle" aria-label="Collapse or expand all Todo Tree groups"></button>
+              <button class="icon-btn" id="btnTodoGroupToggle" aria-label="Group Todo Tree by tag"></button>
+              <button class="icon-btn" id="btnTodoViewToggle" aria-label="Toggle Todo Tree tree or list"></button>
+            </div>
+          </div>
+          <div class="vscode-tree" id="todoTreeContainer"></div>
+        </section>
+      </div>
+    </section>
   </div>
 
   <div class="tooltip" id="tooltip"></div>
