@@ -6,7 +6,9 @@
 
 一個自訂的 VS Code 工作區儀表板歡迎頁面，整合了 GitHub Contributions 熱圖、Source Control（原始碼控制）以及 Todo Tree。
 
-![Better Welcome Page](images/welcome-panel.png)
+![Better Welcome Page (Dark)](images/welcome-panel-dark.png)
+
+![Better Welcome Page (Light)](images/welcome-panel-light.png)
 
 ## 安裝方式
 
@@ -17,6 +19,18 @@ ext install L1r1h28.better-welcome-page
 ```
 
 ## 功能特色
+
+### 亮點總覽
+
+- **GitHub 一目了然**：顯示連續提交天數（streak）、待審查請求、開啟中的 PR 與最近 52 週貢獻熱圖。
+- **你的專案**：列出最近推送的儲存庫，包含語言、星數、活躍度折線圖與 CI 狀態。
+- **本機工作區狀態**：顯示分支領先／落後狀態、尚未推送的提交、變更檔案數與最近修改檔案。
+- **分支與 PR**：將本機分支對應至開啟中的 PR，顯示同步狀態、CI 狀態與等待你審查的 PR。
+- **Source Control 與 Todo Tree**：顯示已暫存與未暫存變更及差異統計，以及可即時篩選並點擊跳轉的 `TODO` / `FIXME` / `NOTE` 註解。
+- **支援離線使用**：GitHub 登入為選用功能，未登入時所有本機功能仍可正常運作。
+- **多語言支援**：English、繁體中文、简体中文。
+
+各面板詳細說明如下。
 
 ### 儀表板總覽與介面控制
 
@@ -78,6 +92,13 @@ ext install L1r1h28.better-welcome-page
 
 - 預設情況下，當 VS Code 啟動且未開啟任何工作區資料夾時會自動開啟（首次執行時會停用預設的啟動編輯器）。你可將 `betterWelcome.openOnStartup` 改為 `"always"` 以在每次啟動時開啟，或設為 `"never"` 停用自動開啟。
 - 隨時可透過命令面板（`Ctrl+Shift+P` / `Cmd+Shift+P`）執行 **Show Better Welcome Page**（`betterWelcome.show`）手動開啟。
+
+## 隱私與驗證
+
+- **使用 VS Code 內建驗證**：GitHub 登入透過 VS Code 內建的 GitHub 驗證機制（`vscode.authentication.getSession`）進行，憑證與存取權杖（Token）皆由 VS Code 管理，本擴充套件不會額外儲存。
+- **權限範圍（Scopes）**：僅要求 `read:user`（個人資料與貢獻活動）與 `repo`（專案、Pull Requests 與 CI 狀態）權限。
+- **直接與官方 API 通訊**：所有請求皆由本機直接傳送至 GitHub 官方 GraphQL API（`https://api.github.com/graphql`），不經過任何第三方伺服器，也不會收集遙測資料。
+- **可選擇不登入**：GitHub 登入完全為選用功能；未登入時，本機工作區功能（本機 Git 貢獻熱圖、Source Control、Todo Tree 與本機分支）仍可離線正常使用。
 
 ## 開發指南
 

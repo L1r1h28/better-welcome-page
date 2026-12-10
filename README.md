@@ -6,7 +6,9 @@
 
 A custom VS Code workspace dashboard welcome page featuring GitHub Contributions, Source Control, and Todo Tree.
 
-![Better Welcome Page](images/welcome-panel.png)
+![Better Welcome Page (Dark)](images/welcome-panel-dark.png)
+
+![Better Welcome Page (Light)](images/welcome-panel-light.png)
 
 ## Installation
 
@@ -17,6 +19,18 @@ ext install L1r1h28.better-welcome-page
 ```
 
 ## Features
+
+### Highlights
+
+- **GitHub at a glance**: streak, review requests, open PRs and a 52-week contribution heatmap.
+- **Your projects**: recently pushed repos with language, stars, activity sparkline and CI status.
+- **Local workspace status**: branch ahead/behind, unpushed commits, changed files and recently modified files.
+- **Branches and PRs**: local branches matched with open PRs, sync state, CI status and PRs awaiting your review.
+- **Source Control and Todo Tree**: staged and unstaged changes with diff stats, plus `TODO` / `FIXME` / `NOTE` comments you can filter and jump to.
+- **Works offline**: GitHub sign-in is optional, and local features keep working without it.
+- **Languages**: English, 繁體中文, 简体中文.
+
+Details of each panel are below.
 
 ### Dashboard Overview & UI Controls
 
@@ -78,6 +92,13 @@ You can customize the dashboard in VS Code Settings (`Ctrl+,` / `Cmd+,`) under *
 
 - By default, opens automatically when VS Code starts with no workspace folder open (disables the default startup editor on first run). You can change `betterWelcome.openOnStartup` to `"always"` to open on every startup, or `"never"` to disable auto-open.
 - Open manually anytime via the Command Palette (`Ctrl+Shift+P` / `Cmd+Shift+P`): **Show Better Welcome Page** (`betterWelcome.show`).
+
+## Privacy & Authentication
+
+- **VS Code Built-in Auth**: GitHub sign-in uses VS Code's built-in GitHub authentication provider (`vscode.authentication.getSession`). Your credentials and access token are managed by VS Code and are never stored by this extension.
+- **Requested Scopes**: Only `read:user` (profile and contribution activity) and `repo` (repositories, pull requests, and CI status) are requested.
+- **Direct API Communication**: Requests are sent directly from your machine to GitHub's official GraphQL API (`https://api.github.com/graphql`). No third-party servers or telemetry are used.
+- **Optional Sign-in**: Signing in is completely optional. Without signing in, local workspace features (local Git contribution heatmap, Source Control, Todo Tree, and local branches) continue to work offline.
 
 ## Development
 

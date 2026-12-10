@@ -6,7 +6,9 @@
 
 一个自定义的 VS Code 工作区仪表板欢迎页面，集成了 GitHub Contributions 热图、Source Control（源代码管理）以及 Todo Tree。
 
-![Better Welcome Page](images/welcome-panel.png)
+![Better Welcome Page (Dark)](images/welcome-panel-dark.png)
+
+![Better Welcome Page (Light)](images/welcome-panel-light.png)
 
 ## 安装方式
 
@@ -17,6 +19,18 @@ ext install L1r1h28.better-welcome-page
 ```
 
 ## 功能特性
+
+### 亮点概览
+
+- **GitHub 一目了然**：显示连续提交天数（streak）、待审查请求、开启中的 PR 与最近 52 周贡献热图。
+- **你的项目**：列出最近推送的仓库，包含语言、星标数、活跃度折线图与 CI 状态。
+- **本地工作区状态**：显示分支领先／落后状态、尚未推送的提交、变更文件数与最近修改文件。
+- **分支与 PR**：将本地分支对应至开启中的 PR，显示同步状态、CI 状态与等待你审查的 PR。
+- **Source Control 与 Todo Tree**：显示已暂存与未暂存变更及差异统计，以及可实时筛选并点击跳转的 `TODO` / `FIXME` / `NOTE` 注释。
+- **支持离线使用**：GitHub 登录为可选功能，未登录时所有本地功能仍可正常运作。
+- **多语言支持**：English、繁體中文、简体中文。
+
+各面板详细说明如下。
 
 ### 仪表板概览与界面控制
 
@@ -78,6 +92,13 @@ ext install L1r1h28.better-welcome-page
 
 - 默认情况下，当 VS Code 启动且未打开任何工作区文件夹时会自动打开（首次运行时会禁用默认的启动编辑器）。你可以将 `betterWelcome.openOnStartup` 改为 `"always"` 以在每次启动时打开，或设为 `"never"` 禁用自动打开。
 - 随时可通过命令面板（`Ctrl+Shift+P` / `Cmd+Shift+P`）运行 **Show Better Welcome Page**（`betterWelcome.show`）手动打开。
+
+## 隐私与验证
+
+- **使用 VS Code 内置验证**：GitHub 登录通过 VS Code 内置的 GitHub 验证机制（`vscode.authentication.getSession`）进行，凭据与访问令牌（Token）均由 VS Code 管理，本扩展不会额外存储。
+- **权限范围（Scopes）**：仅请求 `read:user`（个人资料与贡献活动）与 `repo`（仓库、Pull Requests 与 CI 状态）权限。
+- **直接与官方 API 通信**：所有请求均由本地直接发送至 GitHub 官方 GraphQL API（`https://api.github.com/graphql`），不经过任何第三方服务器，也不会收集遥测数据。
+- **可选择不登录**：GitHub 登录完全为可选功能；未登录时，本地工作区功能（本地 Git 贡献热图、Source Control、Todo Tree 与本地分支）仍可离线正常使用。
 
 ## 开发指南
 
