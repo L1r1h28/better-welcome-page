@@ -116,6 +116,7 @@ export interface DashboardViewState {
 }
 
 export interface DashboardPayload {
+    locale?: 'en' | 'zh-tw' | 'zh-cn';
     hasWorkspace: boolean;
     githubProfile: GitHubProfile | null;
     contributions: { weeks: ContributionWeek[] } | null;

@@ -404,17 +404,15 @@ button:focus-visible, .filter-input:focus-visible {
   .ws-side { flex: 1 1 0; padding-left: 24px; border-left: 1px solid var(--border-color); }
 }
 
-/* Branches and pull requests */
-.gh-box { border: 1px solid var(--border-color); border-radius: 6px; overflow: hidden; min-width: 0; }
+/* Branches and pull requests (open borderless list) */
+.gh-box { min-width: 0; }
 .gh-box-head {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 8px 12px;
-  background: color-mix(in srgb, var(--text-primary) 5%, transparent);
-  border-bottom: 1px solid var(--border-color);
+  padding: 0 0 8px;
 }
-.gh-box.collapsed .gh-box-head { border-bottom: none; }
+.gh-box.collapsed .gh-box-head { padding-bottom: 0; }
 .br-chev {
   display: inline-flex;
   width: 16px;
@@ -433,7 +431,7 @@ button:focus-visible, .filter-input:focus-visible {
   mask: var(--chev) center / 16px no-repeat;
 }
 .br-chev.open { transform: rotate(90deg); }
-.gh-row { display: flex; align-items: flex-start; gap: 10px; padding: 12px 14px; border-top: 1px solid var(--border-color); }
+.gh-row { display: flex; align-items: flex-start; gap: 10px; padding: 10px 4px; border-top: 1px solid color-mix(in srgb, var(--border-color) 55%, transparent); }
 .gh-row:first-child { border-top: none; }
 .gh-ico { display: inline-flex; margin-top: 2px; color: var(--text-secondary); flex-shrink: 0; }
 .gh-ico.open { color: var(--diff-add); }
@@ -469,13 +467,28 @@ button:focus-visible, .filter-input:focus-visible {
 .gh-side > span { display: inline-flex; align-items: center; gap: 4px; }
 .gh-ci.fail { color: var(--diff-del); }
 
-/* Vertical stack for Source Control and Todo Tree (per user layout requirement) */
+/* Two-column side-by-side grid for Source Control and Todo Tree */
 .two-col-grid {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 20px;
   width: 100%;
   min-width: 0;
+}
+@container (min-width: 720px) {
+  .two-col-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 18px;
+  }
+}
+.col-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+.col-panel .card-header {
+  margin-bottom: 0;
 }
 
 .vscode-tree {
