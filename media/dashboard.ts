@@ -5,6 +5,13 @@ interface VsCodeApi {
 }
 
 declare function acquireVsCodeApi(): VsCodeApi;
+declare const BWP_I18N: {
+    resolveLocale(lang?: string): string;
+    createTranslator(locale?: string): (key: string, vars?: Record<string, string | number>) => string;
+    applyI18nToDom(rootEl: Document | HTMLElement, t: (key: string, vars?: Record<string, string | number>) => string): void;
+};
+
+let t = BWP_I18N.createTranslator('en');
 
 interface ContributionDay {
     date: string;
@@ -117,6 +124,7 @@ interface DashboardSettings {
 }
 
 interface DashboardPayload {
+    locale?: 'en' | 'zh-tw' | 'zh-cn';
     hasWorkspace: boolean;
     githubProfile: GitHubProfile | null;
     contributions: { weeks: ContributionWeek[] } | null;
@@ -340,7 +348,7 @@ function renderContributions(
 
     gridContainer.innerHTML = '';
     monthsRow.innerHTML = '';
-    titleEl.textContent = source === 'local' ? 'Local git contributions' : 'GitHub contributions';
+    titleEl.textContent = source === 'local' ? t('localContributions') : t('githubContributions');
 
     if (!data || !data.weeks || data.weeks.length === 0) {
         summaryEl.textContent =
@@ -410,8 +418,8 @@ function renderStatusStrips(payload: DashboardPayload): void {
         const tiles: Array<{ cls: string; main: string; sub: string }> = [
             {
                 cls: noCommitToday ? 'warn' : 'ok',
-                main: `${streak}-day streak`,
-                sub: noCommitToday ? 'No commit yet today' : 'Committed today'
+                main: t('streakDays', { count: streak }),
+                sub: noCommitToday ? t('noCommitToday') : t('committedToday')
             }
         ];
         if (payload.githubAuthStatus === 'ok') {
@@ -419,8 +427,8 @@ function renderStatusStrips(payload: DashboardPayload): void {
             const openPrs = payload.githubRepos.reduce((n, r) => n + r.prs, 0);
             const prRepos = payload.githubRepos.filter((r) => r.prs > 0).length;
             tiles.push(
-                { cls: reviews ? 'info' : 'ok', main: `${reviews} review requested`, sub: 'Waiting on you' },
-                { cls: 'info', main: `${openPrs} open pull requests`, sub: `Across ${prRepos} projects` }
+                { cls: reviews ? 'info' : 'ok', main: t('reviewRequested', { count: reviews }), sub: t('waitingOnYou') },
+                { cls: 'info', main: t('openPullRequests', { count: openPrs }), sub: t('acrossProjects', { count: prRepos }) }
             );
         }
         fillTiles('ghStrip', tiles);
@@ -436,18 +444,28 @@ function renderStatusStrips(payload: DashboardPayload): void {
         const own = payload.branches.filter((b) => !b.review);
         const unpushed = own.reduce((n, b) => n + b.ahead, 0);
         const unpushedBranches = own.filter((b) => b.ahead > 0).length;
-        fillTiles('statusStrip', [
-            {
-                cls: payload.gitFiles.length ? 'info' : 'ok',
-                main: `${payload.gitFiles.length} uncommitted files`,
-                sub: `${staged} staged`
-            },
+        const tiles: Array<{ cls: string; main: string; sub: string }> = [];
+        if (payload.gitBranch?.name) {
+            const { ahead, behind } = payload.gitBranch;
+            tiles.push({
+                cls: ahead > 0 ? 'warn' : 'ok',
+                main: payload.gitBranch.name,
+                sub: ahead > 0 || behind > 0 ? t('aheadBehind', { ahead, behind }) : t('upToDate')
+            });
+        }
+        tiles.push(
             {
                 cls: unpushed ? 'warn' : 'ok',
-                main: `${unpushed} commits not pushed`,
-                sub: `Across ${unpushedBranches} branches`
+                main: t('commitsNotPushed', { count: unpushed }),
+                sub: t('acrossBranches', { count: unpushedBranches })
+            },
+            {
+                cls: payload.gitFiles.length ? 'info' : 'ok',
+                main: t('changedFilesSub', { count: payload.gitFiles.length }),
+                sub: t('stagedUnstagedSub', { staged, unstaged: payload.gitFiles.length - staged })
             }
-        ]);
+        );
+        fillTiles('statusStrip', tiles);
         statusStrip.hidden = false;
     } else {
         statusStrip.innerHTML = '';
@@ -515,7 +533,7 @@ function renderRepos(repos: GitHubRepoItem[]): void {
     });
 }
 
-function renderWorkspace(ws: WorkspaceOverview | null, branch: GitBranchInfo | null): void {
+function renderWorkspace(ws: WorkspaceOverview | null, _branch: GitBranchInfo | null): void {
     const wsCard = document.getElementById('wsCard') as HTMLElement;
     if (!ws) {
         wsCard.hidden = true;
@@ -525,19 +543,6 @@ function renderWorkspace(ws: WorkspaceOverview | null, branch: GitBranchInfo | n
 
     (document.getElementById('wsName') as HTMLElement).textContent = ws.name;
     (document.getElementById('wsPath') as HTMLElement).textContent = ws.path;
-
-    const badge = document.getElementById('gitBranchBadge') as HTMLSpanElement;
-    if (branch?.name) {
-        badge.innerHTML = '';
-        badge.insertAdjacentHTML('beforeend', ICONS.branch);
-        badge.appendChild(makeEl('span', '', branch.name));
-        if (branch.ahead > 0 || branch.behind > 0) {
-            badge.appendChild(makeEl('span', 'branch-sync', `↑${branch.ahead} ↓${branch.behind}`));
-        }
-        badge.style.display = 'inline-flex';
-    } else {
-        badge.style.display = 'none';
-    }
 
     const commit = document.getElementById('wsCommit') as HTMLDivElement;
     commit.innerHTML = '';
@@ -665,19 +670,22 @@ function renderBranches(branches: BranchItem[]): void {
         const main = makeEl('div', 'gh-main');
         const titleLine = makeEl('div', 'gh-titleline');
         titleLine.appendChild(makeEl('span', `gh-title${b.pr ? '' : ' mono'}`, b.pr ? b.pr.title : b.name));
-        if (b.current) titleLine.appendChild(makeEl('span', 'chip', 'current'));
+        if (b.current) titleLine.appendChild(makeEl('span', 'chip', t('currentChip')));
         if (b.pr?.note) titleLine.appendChild(makeEl('span', `chip${b.pr.ci === 'fail' ? ' bad' : ''}`, b.pr.note));
-        if (!b.pr) titleLine.appendChild(makeEl('span', 'chip', 'No pull request'));
+        if (!b.pr) titleLine.appendChild(makeEl('span', 'chip', t('noPrChip')));
 
         const meta = makeEl('div', 'gh-meta');
         if (b.pr) {
             meta.appendChild(
-                makeEl('span', '', `#${b.pr.number} opened ${b.pr.opened} by ${b.review ? (b.author || 'unknown') : currentProfileLogin}`)
+                makeEl('span', '', `#${b.pr.number} · ${b.review ? (b.author || 'unknown') : currentProfileLogin} · ${b.pr.opened}`)
             );
             meta.appendChild(makeEl('span', 'ref', b.name));
         }
         if (!b.review) {
-            meta.appendChild(makeEl('span', '', `${b.ahead} ahead, ${b.behind} behind main`));
+            const syncParts: string[] = [];
+            if (b.ahead > 0) syncParts.push(`↑${b.ahead}`);
+            if (b.behind > 0) syncParts.push(`↓${b.behind}`);
+            meta.appendChild(makeEl('span', '', syncParts.length ? syncParts.join(' ') : t('upToDate')));
         }
         main.append(titleLine, meta);
         row.appendChild(main);
@@ -706,7 +714,7 @@ function renderGitStatus(files: GitFileItem[]): void {
     container.innerHTML = '';
 
     if (currentGitFiles.length === 0) {
-        container.innerHTML = '<div style="color: var(--text-secondary); padding: 4px 8px;">Working tree clean. No changes to commit.</div>';
+        container.innerHTML = `<div style="color: var(--text-secondary); padding: 4px 8px;">${t('workingTreeClean')}</div>`;
         return;
     }
 
@@ -714,10 +722,10 @@ function renderGitStatus(files: GitFileItem[]): void {
     const unstagedFiles = currentGitFiles.filter((f) => !f.staged);
 
     if (stagedFiles.length > 0) {
-        renderScmParentGroup('Staged Changes', stagedFiles, container);
+        renderScmParentGroup(t('stagedChanges'), stagedFiles, container);
     }
     if (unstagedFiles.length > 0) {
-        renderScmParentGroup('Changes', unstagedFiles, container);
+        renderScmParentGroup(t('changes'), unstagedFiles, container);
     }
 }
 
@@ -1035,6 +1043,23 @@ function renderTodoTreeNode(
 }
 
 // --- Controls ---
+let gitFilesOpen = true;
+let todoItemsOpen = true;
+const cardGitToggleEl = document.getElementById('cardGit') as HTMLElement;
+const gitFilesChevEl = document.getElementById('gitFilesChev') as HTMLElement;
+document.getElementById('gitFilesToggle')?.addEventListener('click', () => {
+    gitFilesOpen = !gitFilesOpen;
+    cardGitToggleEl.hidden = !gitFilesOpen;
+    gitFilesChevEl.classList.toggle('open', gitFilesOpen);
+});
+const cardTodoToggleEl = document.getElementById('cardTodo') as HTMLElement;
+const todoItemsChevEl = document.getElementById('todoItemsChev') as HTMLElement;
+document.getElementById('todoItemsToggle')?.addEventListener('click', () => {
+    todoItemsOpen = !todoItemsOpen;
+    cardTodoToggleEl.hidden = !todoItemsOpen;
+    todoItemsChevEl.classList.toggle('open', todoItemsOpen);
+});
+
 const btnGitViewToggle = document.getElementById('btnGitViewToggle') as HTMLButtonElement;
 const btnGitCollapseToggle = document.getElementById('btnGitCollapseToggle') as HTMLButtonElement;
 const btnTodoViewToggle = document.getElementById('btnTodoViewToggle') as HTMLButtonElement;
@@ -1132,6 +1157,10 @@ window.addEventListener('message', (event: MessageEvent) => {
     if (message?.command !== 'updateDashboard') return;
 
     const payload = message.payload as DashboardPayload;
+    if (payload.locale) {
+        t = BWP_I18N.createTranslator(payload.locale);
+        BWP_I18N.applyI18nToDom(document, t);
+    }
     if (!hasHydratedHostState && payload.viewState) {
         hasHydratedHostState = true;
         if (payload.viewState.gitViewMode) gitViewMode = payload.viewState.gitViewMode;
@@ -1159,8 +1188,8 @@ window.addEventListener('message', (event: MessageEvent) => {
 
     const recentCard = document.getElementById('recentWorkspacesCard') as HTMLElement;
     const cardPr = document.getElementById('cardPr') as HTMLElement;
-    const cardGit = document.getElementById('cardGit') as HTMLElement;
-    const cardTodo = document.getElementById('cardTodo') as HTMLElement;
+    const colGit = document.getElementById('colGit') as HTMLElement;
+    const colTodo = document.getElementById('colTodo') as HTMLElement;
 
     if (payload.hasWorkspace) {
         recentCard.hidden = true;
@@ -1171,20 +1200,20 @@ window.addEventListener('message', (event: MessageEvent) => {
             renderBranches(payload.branches);
         }
 
-        cardGit.hidden = !payload.settings.panels.sourceControl;
+        colGit.hidden = !payload.settings.panels.sourceControl;
         if (payload.settings.panels.sourceControl) {
             renderGitStatus(payload.gitFiles);
         }
 
-        cardTodo.hidden = !payload.settings.panels.todoTree;
+        colTodo.hidden = !payload.settings.panels.todoTree;
         if (payload.settings.panels.todoTree) {
             renderTodoTree(payload.todos);
         }
     } else {
         (document.getElementById('wsCard') as HTMLElement).hidden = true;
         cardPr.hidden = true;
-        cardGit.hidden = true;
-        cardTodo.hidden = true;
+        colGit.hidden = true;
+        colTodo.hidden = true;
         renderRecentWorkspaces(payload.recentWorkspaces);
     }
 });

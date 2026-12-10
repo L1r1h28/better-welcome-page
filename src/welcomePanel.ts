@@ -23,6 +23,7 @@ import {
     getUnpushedCommitDates,
     getWorkspaceOverview
 } from './workspaceService';
+import { resolveLocale } from './i18n';
 
 // Minimal type definitions for VS Code's built-in vscode.git extension API (v1)
 interface GitExtension {
@@ -298,7 +299,12 @@ export class WelcomePanel {
 
             const viewState = this._context.globalState.get<DashboardViewState>('dashboardViewState', {});
 
+            const config = vscode.workspace.getConfiguration('betterWelcome');
+            const configuredLang = config.get<string>('language', 'auto');
+            const locale = resolveLocale(configuredLang === 'auto' ? vscode.env.language : configuredLang);
+
             const payload: DashboardPayload = {
+                locale,
                 hasWorkspace,
                 githubProfile: ghData.profile,
                 contributions,
@@ -646,6 +652,7 @@ export class WelcomePanel {
     }
 
     private _getHtmlForWebview(webview: vscode.Webview): string {
+        const i18nUri = webview.asWebviewUri(vscode.Uri.joinPath(this._extensionUri, 'media', 'i18n.js'));
         const scriptUri = webview.asWebviewUri(vscode.Uri.joinPath(this._extensionUri, 'media', 'dashboard.js'));
         const styleUri = webview.asWebviewUri(vscode.Uri.joinPath(this._extensionUri, 'media', 'dashboard.css'));
         const nonce = getNonce();
@@ -667,16 +674,16 @@ export class WelcomePanel {
         <h1 class="page-title" id="pageTitle">Workspace Home</h1>
         <div class="stat" id="pageSubtitle"></div>
       </div>
-      <button class="btn" id="btnSignInGithub" hidden>Connect GitHub</button>
-      <button class="btn btn-ghost" id="btnRefresh">Refresh</button>
+      <button class="btn" id="btnSignInGithub" data-i18n="connectGithub" hidden>Connect GitHub</button>
+      <button class="btn btn-ghost" id="btnRefresh" data-i18n="refresh">Refresh</button>
     </header>
 
     <section class="block" id="sectionGithub">
-      <h2 class="block-title">GitHub</h2>
+      <h2 class="block-title" data-i18n="githubSection">GitHub</h2>
       <section class="status-strip" id="ghStrip"></section>
       <section class="card card-contrib" id="cardContrib">
         <div class="card-header">
-          <span class="card-title" id="contribTitle">GitHub contributions</span>
+          <span class="card-title" id="contribTitle" data-i18n="githubContributions">GitHub contributions</span>
           <span class="stat" id="contribSummary"></span>
         </div>
         <div class="contrib-scroll">
@@ -689,22 +696,22 @@ export class WelcomePanel {
           </div>
         </div>
         <div class="contrib-footer">
-          <span>Last 52 weeks</span>
+          <span data-i18n="last52Weeks">Last 52 weeks</span>
           <div class="legend">
-            <span>Less</span>
+            <span data-i18n="less">Less</span>
             <span class="legend-cell level-NONE"></span>
             <span class="legend-cell level-FIRST_QUARTILE"></span>
             <span class="legend-cell level-SECOND_QUARTILE"></span>
             <span class="legend-cell level-THIRD_QUARTILE"></span>
             <span class="legend-cell level-FOURTH_QUARTILE"></span>
-            <span>More</span>
-            <span class="legend-cell day-local legend-local"></span><span>Local only</span>
+            <span data-i18n="more">More</span>
+            <span class="legend-cell day-local legend-local"></span><span data-i18n="localOnly">Local only</span>
           </div>
         </div>
       </section>
       <div class="card-header repo-head" id="repoHead">
         <div class="card-title-group">
-          <span class="card-title">Projects</span>
+          <span class="card-title" data-i18n="projects">Projects</span>
           <span class="count" id="repoCount">0</span>
         </div>
       </div>
@@ -715,18 +722,20 @@ export class WelcomePanel {
     <section class="block" id="sectionLocal">
       <div class="header">
         <div class="header-main">
-          <h2>Local workspace</h2>
+          <h2 data-i18n="localWorkspace">Local workspace</h2>
         </div>
         <div class="header-actions">
-          <button class="btn" id="btnOpenFolder">Open Folder</button>
-          <button class="btn btn-primary" id="btnNewFile">New File</button>
+          <button class="btn" id="btnOpenFolder" data-i18n="openFolder">Open Folder</button>
+          <button class="btn btn-primary" id="btnNewFile" data-i18n="newFile">New File</button>
         </div>
       </div>
+
+      <section class="status-strip" id="statusStrip"></section>
 
       <section class="card" id="recentWorkspacesCard" hidden>
         <div class="card-header">
           <div class="card-title-group">
-            <span class="card-title">Recent workspaces</span>
+            <span class="card-title" data-i18n="recentWorkspaces">Recent workspaces</span>
             <span class="count" id="recentWorkspacesCount">0</span>
           </div>
         </div>
@@ -737,7 +746,6 @@ export class WelcomePanel {
         <div class="ws-main">
           <div class="ws-name-row">
             <h3 class="ws-name" id="wsName"></h3>
-            <span class="branch-badge" id="gitBranchBadge" style="display: none;"></span>
           </div>
           <div class="ws-path" id="wsPath"></div>
           <div class="ws-commit" id="wsCommit"></div>
@@ -748,27 +756,26 @@ export class WelcomePanel {
           </div>
         </div>
         <div class="ws-side">
-          <div class="ws-side-title">Recently modified</div>
+          <div class="ws-side-title" data-i18n="recentlyModified">Recently modified</div>
           <div class="ws-recent" id="wsRecent"></div>
         </div>
       </section>
 
-      <section class="status-strip" id="statusStrip"></section>
-
       <section class="gh-box" id="cardPr">
         <div class="gh-box-head">
           <button class="icon-btn" id="prToggle" aria-label="Collapse or expand branches"><span class="br-chev open" id="prChev"></span></button>
-          <span class="card-title">Branches and pull requests</span>
+          <span class="card-title" data-i18n="branchesAndPrs">Branches and pull requests</span>
           <span class="count" id="prCount">0</span>
         </div>
         <div class="br-list" id="prList"></div>
       </section>
 
       <div class="two-col-grid">
-        <section class="card card-panel" id="cardGit">
+        <div class="col-panel" id="colGit">
           <div class="card-header">
             <div class="card-title-group">
-              <span class="card-title">Source Control</span>
+              <button class="icon-btn" id="gitFilesToggle" aria-label="Collapse or expand Source Control"><span class="br-chev open" id="gitFilesChev"></span></button>
+              <span class="card-title" data-i18n="sourceControl">Source Control</span>
               <span class="count" id="gitCount">0</span>
             </div>
             <div class="card-actions">
@@ -776,29 +783,35 @@ export class WelcomePanel {
               <button class="icon-btn" id="btnGitViewToggle" aria-label="Toggle Source Control tree or list"></button>
             </div>
           </div>
-          <div class="vscode-tree" id="gitStatusContainer"></div>
-        </section>
+          <section class="card card-panel" id="cardGit">
+            <div class="vscode-tree" id="gitStatusContainer"></div>
+          </section>
+        </div>
 
-        <section class="card card-panel" id="cardTodo">
+        <div class="col-panel" id="colTodo">
           <div class="card-header">
             <div class="card-title-group">
-              <span class="card-title">Todo Tree</span>
+              <button class="icon-btn" id="todoItemsToggle" aria-label="Collapse or expand Todo Tree"><span class="br-chev open" id="todoItemsChev"></span></button>
+              <span class="card-title" data-i18n="todoTree">Todo Tree</span>
               <span class="count" id="todoCount">0</span>
             </div>
             <div class="card-actions">
-              <input type="text" class="filter-input" id="todoFilterInput" placeholder="Filter TODOs..." aria-label="Filter TODO items" />
+              <input type="text" class="filter-input" id="todoFilterInput" placeholder="Filter TODOs..." data-i18n-placeholder="filterTodosPlaceholder" aria-label="Filter TODO items" />
               <button class="icon-btn" id="btnTodoCollapseToggle" aria-label="Collapse or expand all Todo Tree groups"></button>
               <button class="icon-btn" id="btnTodoGroupToggle" aria-label="Group Todo Tree by tag"></button>
               <button class="icon-btn" id="btnTodoViewToggle" aria-label="Toggle Todo Tree tree or list"></button>
             </div>
           </div>
-          <div class="vscode-tree" id="todoTreeContainer"></div>
-        </section>
+          <section class="card card-panel" id="cardTodo">
+            <div class="vscode-tree" id="todoTreeContainer"></div>
+          </section>
+        </div>
       </div>
     </section>
   </div>
 
   <div class="tooltip" id="tooltip"></div>
+  <script nonce="${nonce}" src="${i18nUri}"></script>
   <script nonce="${nonce}" src="${scriptUri}"></script>
 </body>
 </html>`;

@@ -2,7 +2,7 @@
   "name": "better-welcome-page",
   "displayName": "Better Welcome Page",
   "description": "A workspace dashboard welcome page featuring GitHub Contributions, Source Control, and Todo Tree",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "icon": "images/icon.png",
   "publisher": "L1r1h28",
   "license": "MIT",
@@ -55,6 +55,23 @@
           "minimum": 10,
           "maximum": 24,
           "description": "Base font size in pixels for the Better Welcome Page dashboard."
+        },
+        "betterWelcome.language": {
+          "type": "string",
+          "enum": [
+            "auto",
+            "en",
+            "zh-tw",
+            "zh-cn"
+          ],
+          "enumDescriptions": [
+            "Follow VS Code's display language.",
+            "English",
+            "Traditional Chinese (繁體中文)",
+            "Simplified Chinese (简体中文)"
+          ],
+          "default": "auto",
+          "description": "Display language for the Better Welcome Page dashboard."
         },
         "betterWelcome.panels.githubContributions": {
           "type": "boolean",
