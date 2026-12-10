@@ -30,25 +30,31 @@ ext install L1r1h28.better-welcome-page
   - 會自動將目前開啟的工作區儲存庫置頂並標記 **Current workspace**，預設顯示 3 個並提供 **Show all** 展開切換。
 
 - **Local Workspace（本機工作區）**：
-  - 顯示工作區名稱、分支、路徑、最新 commit、檔案數／總行數／開啟編輯器數、GitHub Linguist 程式語言組成條（僅統計 programming 與 markup 語言），以及 **Recently modified** 最近修改檔案清單。
+  - 頂部狀態列顯示目前分支（`ahead / behind`）、跨分支未推送提交數，以及已變更／已暫存檔案數。
+  - 顯示工作區名稱、路徑、最新 commit、檔案數／總行數／開啟編輯器數、GitHub Linguist 程式語言組成條（僅統計 programming 與 markup 語言），以及 **Recently modified** 最近修改檔案清單。
   - 提供 **Open Folder** 與 **New File** 快速操作；未開啟工作區時會顯示 **Recent workspaces** 方便快速切換專案。
 
 - **Branches and Pull Requests（分支與 PR）**：
-  - 顯示本機分支與對應的開啟中 PR、ahead/behind 同步狀態、CI 狀態，以及請求你審查的 PR。
+  - 以無框可收合清單顯示本機分支與對應的開啟中 PR、精簡同步指示（`↑ahead ↓behind`）、CI 狀態，以及請求你審查的 PR。
 
 - **Source Control（原始碼控制）**：
-  - 顯示目前的 Git 分支徽章（含 ahead/behind 同步指示），以及 **Staged Changes** 與 **Changes** 的狀態標籤（`M`、`U`、`A`、`D`）和 `+add / -del` 變更行數統計。
+  - 在寬螢幕下與 **Todo Tree** 左右並排顯示，標題置於卡片外並支援整張卡片的展開／收合切換。
+  - 顯示 **Staged Changes** 與 **Changes** 的狀態標籤（`M`、`U`、`A`、`D`）和 `+add / -del` 變更行數統計。
   - **檢視切換（Tree / List）**：在資料夾樹狀檢視與平面清單檢視之間切換（跨工作階段自動記憶）。
   - **全部摺疊 / 展開（Collapse / Expand All）**：一次摺疊或展開所有資料夾與變更群組。
   - **點擊操作**：點擊檔案列即可開啟 Git diff 檢視，或點擊檔案圖示直接開啟該檔案。
 
 - **Todo Tree**：
+  - 在寬螢幕下與 **Source Control** 左右並排顯示，標題置於卡片外並支援整張卡片的展開／收合切換。
   - 掃描工作區檔案中的註解標籤（預設為 `TODO`、`FIXME`、`NOTE`），並顯示標籤圖示與行號。
   - **篩選輸入框**：在 `Filter TODOs...` 輸入關鍵字即可即時篩選符合的項目。
   - **依標籤分組（Group by Tag）**：切換依標籤分組或依檔案／資料夾分組（跨工作階段自動記憶）。
   - **檢視切換（Tree / List）**：在資料夾樹狀檢視與平面清單檢視之間切換（跨工作階段自動記憶）。
   - **全部摺疊 / 展開（Collapse / Expand All）**：一次摺疊或展開所有群組。
   - **點擊操作**：點擊任一項目即可直接跳轉至對應的檔案與行號。
+
+- **多語系支援（i18n）**：
+  - 支援 **English**、**繁體中文** 與 **简体中文**，預設自動跟隨 VS Code 顯示語言，亦可透過 `betterWelcome.language` 手動切換。
 
 ## 設定選項
 
@@ -58,6 +64,7 @@ ext install L1r1h28.better-welcome-page
 | --- | --- | --- | --- |
 | `betterWelcome.openOnStartup` | `string` | `"noWorkspace"` | 啟動時自動開啟的時機：`"noWorkspace"`（僅在未開啟資料夾時）、`"always"`（每次啟動 VS Code 時）或 `"never"`。 |
 | `betterWelcome.fontSize` | `number` | `13` | 儀表板的基準字體大小（單位為 px，範圍 `10`–`24`）。 |
+| `betterWelcome.language` | `string` | `"auto"` | 儀表板顯示語言：`"auto"`（跟隨 VS Code）、`"en"`、`"zh-tw"` 或 `"zh-cn"`。 |
 | `betterWelcome.panels.githubContributions` | `boolean` | `true` | 顯示或隱藏 GitHub Contributions 面板。 |
 | `betterWelcome.panels.githubProjects` | `boolean` | `true` | 顯示或隱藏 GitHub Projects 區塊。 |
 | `betterWelcome.panels.branchesAndPrs` | `boolean` | `true` | 顯示或隱藏 Branches and pull requests 區塊。 |

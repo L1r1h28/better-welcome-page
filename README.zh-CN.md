@@ -30,25 +30,31 @@ ext install L1r1h28.better-welcome-page
   - 会自动将当前打开的工作区仓库置顶并标记 **Current workspace**，默认显示 3 个并提供 **Show all** 展开切换。
 
 - **Local Workspace（本地工作区）**：
-  - 显示工作区名称、分支、路径、最新 commit、文件数／总行数／打开编辑器数、GitHub Linguist 编程语言占比条（仅统计 programming 与 markup 语言），以及 **Recently modified** 最近修改文件列表。
+  - 顶部状态栏显示当前分支（`ahead / behind`）、跨分支未推送提交数，以及已更改／已暂存文件数。
+  - 显示工作区名称、路径、最新 commit、文件数／总行数／打开编辑器数、GitHub Linguist 编程语言占比条（仅统计 programming 与 markup 语言），以及 **Recently modified** 最近修改文件列表。
   - 提供 **Open Folder** 与 **New File** 快速操作；未打开工作区时会显示 **Recent workspaces** 方便快速切换项目。
 
 - **Branches and Pull Requests（分支与 PR）**：
-  - 显示本地分支与对应的打开中 PR、ahead/behind 同步状态、CI 状态，以及请求你审查的 PR。
+  - 以无框可折叠列表显示本地分支与对应的打开中 PR、精简同步指示（`↑ahead ↓behind`）、CI 状态，以及请求你审查的 PR。
 
 - **Source Control（源代码管理）**：
-  - 显示当前的 Git 分支徽章（含 ahead/behind 同步指示），以及 **Staged Changes** 与 **Changes** 的状态标签（`M`、`U`、`A`、`D`）和 `+add / -del` 变更行数统计。
+  - 在宽屏下与 **Todo Tree** 左右并排显示，标题置于卡片外并支持整张卡片的展开／折叠切换。
+  - 显示 **Staged Changes** 与 **Changes** 的状态标签（`M`、`U`、`A`、`D`）和 `+add / -del` 变更行数统计。
   - **视图切换（Tree / List）**：在文件夹树状视图与扁平列表视图之间切换（跨会话自动记忆）。
   - **全部折叠 / 展开（Collapse / Expand All）**：一键折叠或展开所有文件夹与变更分组。
   - **点击操作**：点击文件行即可打开 Git diff 视图，或点击文件图标直接打开该文件。
 
 - **Todo Tree**：
+  - 在宽屏下与 **Source Control** 左右并排显示，标题置于卡片外并支持整张卡片的展开／折叠切换。
   - 扫描工作区文件中的注释标签（默认为 `TODO`、`FIXME`、`NOTE`），并显示标签图标与行号。
   - **筛选输入框**：在 `Filter TODOs...` 输入关键字即可实时筛选匹配项目。
   - **按标签分组（Group by Tag）**：切换按标签分组或按文件／文件夹分组（跨会话自动记忆）。
   - **视图切换（Tree / List）**：在文件夹树状视图与扁平列表视图之间切换（跨会话自动记忆）。
   - **全部折叠 / 展开（Collapse / Expand All）**：一键折叠或展开所有分组。
   - **点击操作**：点击任意项目即可直接跳转至对应的文件与行号。
+
+- **多语言支持（i18n）**：
+  - 支持 **English**、**繁體中文** 与 **简体中文**，默认自动跟随 VS Code 显示语言，也可通过 `betterWelcome.language` 手动切换。
 
 ## 配置选项
 
@@ -58,6 +64,7 @@ ext install L1r1h28.better-welcome-page
 | --- | --- | --- | --- |
 | `betterWelcome.openOnStartup` | `string` | `"noWorkspace"` | 启动时自动打开的时机：`"noWorkspace"`（仅在未打开文件夹时）、`"always"`（每次启动 VS Code 时）或 `"never"`。 |
 | `betterWelcome.fontSize` | `number` | `13` | 仪表板的基准字体大小（单位为 px，范围 `10`–`24`）。 |
+| `betterWelcome.language` | `string` | `"auto"` | 仪表板显示语言：`"auto"`（跟随 VS Code）、`"en"`、`"zh-tw"` 或 `"zh-cn"`。 |
 | `betterWelcome.panels.githubContributions` | `boolean` | `true` | 显示或隐藏 GitHub Contributions 面板。 |
 | `betterWelcome.panels.githubProjects` | `boolean` | `true` | 显示或隐藏 GitHub Projects 区块。 |
 | `betterWelcome.panels.branchesAndPrs` | `boolean` | `true` | 显示或隐藏 Branches and pull requests 区块。 |

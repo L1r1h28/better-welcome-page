@@ -30,25 +30,31 @@ ext install L1r1h28.better-welcome-page
   - Automatically pins the current workspace repository first with a **Current workspace** badge, showing 3 by default with a **Show all** toggle.
 
 - **Local Workspace**:
-  - Displays workspace name, branch, path, latest commit, file/line/open-editor counts, a GitHub Linguist language breakdown bar (programming & markup languages), and **Recently modified** files.
+  - Displays a top status strip for the current branch (`ahead / behind`), unpushed commits across branches, and changed/staged file counts.
+  - Displays workspace name, path, latest commit, file/line/open-editor counts, a GitHub Linguist language breakdown bar (programming & markup languages), and **Recently modified** files.
   - Includes **Open Folder** and **New File** quick actions; when no workspace is open, shows **Recent workspaces** for quick switching.
 
 - **Branches and Pull Requests**:
-  - Shows local branches matched with open PRs, ahead/behind counts, CI status, and PRs awaiting your review.
+  - Displays a collapsible, borderless list of local branches matched with open PRs, concise sync indicators (`↑ahead ↓behind`), CI status, and PRs awaiting your review.
 
 - **Source Control**:
-  - Displays the current Git branch badge (with ahead/behind sync indicators) alongside **Staged Changes** and **Changes** with status labels (`M`, `U`, `A`, `D`) and `+add / -del` diff stats.
+  - Paired side-by-side with **Todo Tree** on wide screens, with an outside header and card collapse/expand toggle.
+  - Displays **Staged Changes** and **Changes** with status labels (`M`, `U`, `A`, `D`) and `+add / -del` diff stats.
   - **View Toggle (Tree / List)**: Switch between folder tree and flat list view (saved across sessions).
   - **Collapse / Expand All**: Collapse or expand all folder and change groups at once.
   - **Click Actions**: Click a file row to open its Git diff, or click the file icon action to open the file directly.
 
 - **Todo Tree**:
+  - Paired side-by-side with **Source Control** on wide screens, with an outside header and card collapse/expand toggle.
   - Scans workspace files for comment tags (defaults to `TODO`, `FIXME`, `NOTE`) and displays them with tag icons and line numbers.
   - **Filter Input**: Type keywords in `Filter TODOs...` to filter matching items in real time.
   - **Group by Tag**: Toggle between grouping items by tag or by file/folder (saved across sessions).
   - **View Toggle (Tree / List)**: Switch between folder tree and flat list view (saved across sessions).
   - **Collapse / Expand All**: Collapse or expand all groups at once.
   - **Click Action**: Click any item to jump directly to the corresponding file and line.
+
+- **Multi-Language Support (i18n)**:
+  - Supports **English**, **Traditional Chinese (`繁體中文`)**, and **Simplified Chinese (`简体中文`)**, automatically following VS Code's display language or a manual override via `betterWelcome.language`.
 
 ## Configuration
 
@@ -58,6 +64,7 @@ You can customize the dashboard in VS Code Settings (`Ctrl+,` / `Cmd+,`) under *
 | --- | --- | --- | --- |
 | `betterWelcome.openOnStartup` | `string` | `"noWorkspace"` | When to open automatically on startup: `"noWorkspace"` (only when no folder is open), `"always"` (whenever VS Code starts), or `"never"`. |
 | `betterWelcome.fontSize` | `number` | `13` | Base font size in pixels (`10`–`24`) for the dashboard. |
+| `betterWelcome.language` | `string` | `"auto"` | Display language for the dashboard: `"auto"` (follow VS Code), `"en"`, `"zh-tw"`, or `"zh-cn"`. |
 | `betterWelcome.panels.githubContributions` | `boolean` | `true` | Show or hide the GitHub Contributions panel. |
 | `betterWelcome.panels.githubProjects` | `boolean` | `true` | Show or hide the GitHub Projects section. |
 | `betterWelcome.panels.branchesAndPrs` | `boolean` | `true` | Show or hide the Branches and pull requests section. |
