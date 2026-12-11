@@ -1,4 +1,6 @@
 import * as vscode from 'vscode';
+import * as path from 'path';
+import { execFile } from 'child_process';
 import {
     buildLocalContributionCalendar,
     fetchGitHubDashboardData,
@@ -88,7 +90,10 @@ export class WelcomePanel {
             {
                 enableScripts: true,
                 retainContextWhenHidden: true,
-                localResourceRoots: [vscode.Uri.joinPath(context.extensionUri, 'media')]
+                localResourceRoots: [
+                    vscode.Uri.joinPath(context.extensionUri, 'media'),
+                    vscode.Uri.joinPath(context.extensionUri, 'assets', 'symbols')
+                ]
             }
         );
 
@@ -168,6 +173,151 @@ export class WelcomePanel {
                         case 'saveViewState':
                             await this._context.globalState.update('dashboardViewState', message.state);
                             break;
+                        case 'updateSetting': {
+                            const allowed = new Set([
+                                'language',
+                                'fontSize',
+                                'openOnStartup',
+                                'panels.githubContributions',
+                                'panels.githubProjects',
+                                'panels.branchesAndPrs',
+                                'panels.sourceControl',
+                                'panels.todoTree'
+                            ]);
+                            if (typeof message.key === 'string' && allowed.has(message.key)) {
+                                await vscode.workspace
+                                    .getConfiguration('betterWelcome')
+                                    .update(message.key, message.value, vscode.ConfigurationTarget.Global);
+                                await this.refreshData();
+                            }
+                            break;
+                        }
+                        case 'openVscodeSettings':
+                            await vscode.commands.executeCommand('workbench.action.openSettings', 'betterWelcome');
+                            break;
+                        case 'openRepoInWindow':
+                            if (typeof message.path === 'string' && message.path) {
+                                await vscode.commands.executeCommand(
+                                    'vscode.openFolder',
+                                    vscode.Uri.file(message.path),
+                                    { forceNewWindow: !!message.newWindow }
+                                );
+                            }
+                            break;
+                        case 'pickRepoPath': {
+                            const repoKey = typeof message.repoKey === 'string' ? message.repoKey : '';
+                            const picked = await vscode.window.showOpenDialog({
+                                canSelectFiles: false,
+                                canSelectFolders: true,
+                                canSelectMany: false,
+                                openLabel: 'Link Local Folder'
+                            });
+                            if (picked && picked[0] && repoKey) {
+                                const fsPath = picked[0].fsPath;
+                                const state = this._context.globalState.get<DashboardViewState>('dashboardViewState', {});
+                                const repoPrefs = { ...(state.repoPrefs || {}) };
+                                repoPrefs[repoKey] = { ...(repoPrefs[repoKey] || {}), localPath: fsPath };
+                                await this._context.globalState.update('dashboardViewState', { ...state, repoPrefs });
+                                await this.refreshData();
+                            }
+                            break;
+                        }
+                        case 'addLocalProject': {
+                            const picked = await vscode.window.showOpenDialog({
+                                canSelectFiles: false,
+                                canSelectFolders: true,
+                                canSelectMany: false,
+                                openLabel: 'Add Local Project'
+                            });
+                            if (picked && picked[0]) {
+                                const fsPath = picked[0].fsPath;
+                                const name = path.basename(fsPath) || fsPath;
+                                const branch = await new Promise<string>((resolve) => {
+                                    execFile('git', ['rev-parse', '--abbrev-ref', 'HEAD'], { cwd: fsPath, timeout: 3000 }, (err, stdout) => {
+                                        const b = !err && stdout ? stdout.trim() : '';
+                                        resolve(b || 'main');
+                                    });
+                                });
+                                const state = this._context.globalState.get<DashboardViewState>('dashboardViewState', {});
+                                const hiddenRepos = (state.hiddenRepos || []).filter((k) => k !== fsPath && k !== name);
+                                const customRepos = (state.customRepos || []).filter((r) => r.localPath !== fsPath && r.nameWithOwner !== fsPath);
+                                customRepos.unshift({
+                                    name,
+                                    nameWithOwner: fsPath,
+                                    desc: 'Local workspace project',
+                                    lang: 'Other',
+                                    langColor: '',
+                                    stars: 0,
+                                    issues: 0,
+                                    prs: 0,
+                                    ci: 'none',
+                                    pushed: 'just now',
+                                    weekly: [],
+                                    local: true,
+                                    localPath: fsPath,
+                                    branch
+                                });
+                                await this._context.globalState.update('dashboardViewState', {
+                                    ...state,
+                                    hiddenRepos,
+                                    customRepos
+                                });
+                                await this.refreshData();
+                            }
+                            break;
+                        }
+                        case 'addGithubProject': {
+                            const raw = typeof message.slug === 'string' ? message.slug.trim() : '';
+                            if (!raw) break;
+                            const m = raw.replace(/\.git$/, '').match(/(?:github\.com\/)?([^/\s]+\/[^/\s]+)$/i);
+                            if (!m) break;
+                            const slug = m[1];
+                            const shortName = slug.split('/')[1] || slug;
+                            let desc = `GitHub repository (${slug})`;
+                            let lang = 'Other';
+                            let stars = 0;
+                            let issues = 0;
+                            let pushed = 'recently';
+                            try {
+                                const res = await fetch(`https://api.github.com/repos/${slug}`, {
+                                    headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'better-welcome-page-vscode' }
+                                });
+                                if (res.ok) {
+                                    const data = (await res.json()) as Record<string, unknown>;
+                                    if (typeof data.description === 'string' && data.description) desc = data.description;
+                                    if (typeof data.language === 'string' && data.language) lang = data.language;
+                                    if (typeof data.stargazers_count === 'number') stars = data.stargazers_count;
+                                    if (typeof data.open_issues_count === 'number') issues = data.open_issues_count;
+                                    if (typeof data.pushed_at === 'string') pushed = new Date(data.pushed_at).toLocaleDateString();
+                                }
+                            } catch {
+                                // Offline / rate-limited fallback
+                            }
+                            const state = this._context.globalState.get<DashboardViewState>('dashboardViewState', {});
+                            const hiddenRepos = (state.hiddenRepos || []).filter((k) => k !== slug && k !== shortName);
+                            const customRepos = (state.customRepos || []).filter((r) => r.nameWithOwner !== slug);
+                            customRepos.unshift({
+                                name: shortName,
+                                nameWithOwner: slug,
+                                desc,
+                                lang,
+                                langColor: '',
+                                stars,
+                                issues,
+                                prs: 0,
+                                ci: 'none',
+                                pushed,
+                                weekly: [],
+                                local: false
+                            });
+                            await this._context.globalState.update('dashboardViewState', {
+                                ...state,
+                                hiddenRepos,
+                                customRepos
+                            });
+                            await this.refreshData();
+                            break;
+                        }
                     }
                 } catch (err) {
                     console.error('Error handling webview message:', message?.command, err);
@@ -188,6 +338,8 @@ export class WelcomePanel {
 
         return {
             fontSize,
+            language: config.get<'auto' | 'en' | 'zh-tw' | 'zh-cn'>('language', 'auto'),
+            openOnStartup: config.get<'noWorkspace' | 'always' | 'never'>('openOnStartup', 'noWorkspace'),
             panels: {
                 githubContributions: config.get<boolean>('panels.githubContributions', true),
                 githubProjects: config.get<boolean>('panels.githubProjects', true),
@@ -653,6 +805,8 @@ export class WelcomePanel {
 
     private _getHtmlForWebview(webview: vscode.Webview): string {
         const i18nUri = webview.asWebviewUri(vscode.Uri.joinPath(this._extensionUri, 'media', 'i18n.js'));
+        const symbolsMapUri = webview.asWebviewUri(vscode.Uri.joinPath(this._extensionUri, 'assets', 'symbols', 'iconMap.js'));
+        const symbolsBaseUri = webview.asWebviewUri(vscode.Uri.joinPath(this._extensionUri, 'assets', 'symbols'));
         const scriptUri = webview.asWebviewUri(vscode.Uri.joinPath(this._extensionUri, 'media', 'dashboard.js'));
         const styleUri = webview.asWebviewUri(vscode.Uri.joinPath(this._extensionUri, 'media', 'dashboard.css'));
         const nonce = getNonce();
@@ -666,7 +820,7 @@ export class WelcomePanel {
   <link href="${styleUri}" rel="stylesheet">
   <title>Workspace Dashboard</title>
 </head>
-<body>
+<body data-symbols-base="${symbolsBaseUri}">
   <div class="dashboard">
     <header class="page-head">
       <div class="avatar" id="pageAvatar" aria-hidden="true">GH</div>
@@ -676,6 +830,46 @@ export class WelcomePanel {
       </div>
       <button class="btn" id="btnSignInGithub" data-i18n="connectGithub" hidden>Connect GitHub</button>
       <button class="btn btn-ghost" id="btnRefresh" data-i18n="refresh">Refresh</button>
+      <div class="settings-wrap">
+        <button class="icon-btn settings-trigger" id="btnSettings" aria-label="Settings" aria-expanded="false" title="Settings">
+          <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M9.1 4.4 8.6 2H7.4l-.5 2.4-.7.3-2-1.3-.9.8 1.3 2-.3.7-2.4.5v1.2l2.4.5.3.7-1.3 2 .8.8 2-1.3.7.3.5 2.4h1.2l.5-2.4.7-.3 2 1.3.8-.8-1.3-2 .3-.7 2.4-.5V7.4l-2.4-.5-.3-.7 1.3-2-.8-.8-2 1.3-.7-.3ZM8 10a2 2 0 1 1 0-4 2 2 0 0 1 0 4Z"/></svg>
+        </button>
+        <div class="settings-menu" id="settingsMenu" hidden>
+          <div class="repo-menu-title" data-i18n="settingsLanguage">Language</div>
+          <div class="settings-seg" id="langSeg">
+            <button type="button" class="repo-pos-btn" data-lang="auto" data-i18n="settingsAuto">Auto</button>
+            <button type="button" class="repo-pos-btn" data-lang="en">EN</button>
+            <button type="button" class="repo-pos-btn" data-lang="zh-tw">繁中</button>
+            <button type="button" class="repo-pos-btn" data-lang="zh-cn">简中</button>
+          </div>
+          <div class="settings-row">
+            <span data-i18n="settingsFontSize">Font size</span>
+            <div class="settings-stepper">
+              <button type="button" class="repo-pos-btn" id="btnFontDec" aria-label="Decrease font size">−</button>
+              <span class="settings-stepper-val" id="fontSizeVal">13px</span>
+              <button type="button" class="repo-pos-btn" id="btnFontInc" aria-label="Increase font size">+</button>
+            </div>
+          </div>
+          <div class="repo-menu-divider"></div>
+          <div class="repo-menu-title" data-i18n="settingsOpenOnStartup">Open on startup</div>
+          <div class="settings-seg" id="startupSeg">
+            <button type="button" class="repo-pos-btn" data-startup="noWorkspace" data-i18n="settingsNoFolder">No folder</button>
+            <button type="button" class="repo-pos-btn" data-startup="always" data-i18n="settingsAlways">Always</button>
+            <button type="button" class="repo-pos-btn" data-startup="never" data-i18n="settingsNever">Never</button>
+          </div>
+          <div class="repo-menu-divider"></div>
+          <div class="repo-menu-title" data-i18n="settingsPanels">Panels</div>
+          <div class="settings-panel-list">
+            <button type="button" class="settings-check-opt active" data-panel-toggle="githubContributions"><span class="repo-path-check">✓</span><span data-i18n="githubContributions">GitHub contributions</span></button>
+            <button type="button" class="settings-check-opt active" data-panel-toggle="githubProjects"><span class="repo-path-check">✓</span><span data-i18n="projects">Projects</span></button>
+            <button type="button" class="settings-check-opt active" data-panel-toggle="branchesAndPrs"><span class="repo-path-check">✓</span><span data-i18n="branchesAndPrs">Branches and pull requests</span></button>
+            <button type="button" class="settings-check-opt active" data-panel-toggle="sourceControl"><span class="repo-path-check">✓</span><span data-i18n="sourceControl">Source Control</span></button>
+            <button type="button" class="settings-check-opt active" data-panel-toggle="todoTree"><span class="repo-path-check">✓</span><span data-i18n="todoTree">Todo Tree</span></button>
+          </div>
+          <div class="repo-menu-divider"></div>
+          <button type="button" class="settings-footer-btn" id="btnOpenVscodeSettings"><span data-i18n="settingsMore">More settings in VS Code…</span><span>↗</span></button>
+        </div>
+      </div>
     </header>
 
     <section class="block" id="sectionGithub">
@@ -713,6 +907,29 @@ export class WelcomePanel {
         <div class="card-title-group">
           <span class="card-title" data-i18n="projects">Projects</span>
           <span class="count" id="repoCount">0</span>
+        </div>
+        <div class="add-repo-wrap">
+          <button type="button" class="icon-btn" id="btnAddLocalRepo" aria-label="Add project" aria-expanded="false" title="Add project">
+            <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M7.75 2a.75.75 0 0 1 .75.75V7h4.25a.75.75 0 0 1 0 1.5H8.5v4.25a.75.75 0 0 1-1.5 0V8.5H2.75a.75.75 0 0 1 0-1.5H7V2.75A.75.75 0 0 1 7.75 2Z"/></svg>
+          </button>
+          <div class="add-repo-menu" id="addRepoMenu" hidden>
+            <button type="button" class="repo-path-option" id="btnAddLocalOpt">
+              <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M1.75 1A1.75 1.75 0 0 0 0 2.75v10.5C0 14.216.784 15 1.75 15h12.5A1.75 1.75 0 0 0 16 13.25v-8.5A1.75 1.75 0 0 0 14.25 3H7.5a.25.25 0 0 1-.2-.1l-.9-1.2C6.07 1.26 5.55 1 5 1H1.75Z"/></svg>
+              <span data-i18n="addLocalFolder">Add local folder…</span>
+            </button>
+            <button type="button" class="repo-path-option" id="btnAddGithubOpt">
+              <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0c4.42 0 8 3.58 8 8a8.013 8.013 0 0 1-5.45 7.59c-.4.08-.55-.17-.55-.38 0-.27.01-1.13.01-2.2 0-.75-.25-1.23-.54-1.48 1.78-.2 3.65-.88 3.65-3.95 0-.88-.31-1.59-.82-2.15.08-.2.36-1.02-.08-2.12 0 0-.67-.22-2.2.82-.64-.18-1.32-.27-2-.27-.68 0-1.36.09-2 .27-1.53-1.03-2.2-.82-2.2-.82-.44 1.1-.16 1.92-.08 2.12-.51.56-.82 1.28-.82 2.15 0 3.06 1.86 3.75 3.64 3.95-.23.2-.44.55-.51 1.07-.46.21-1.61.55-2.33-.66-.15-.24-.6-.83-1.23-.82-.67.01-.27.38.01.53.34.19.73.9.82 1.13.16.45.68 1.31 2.69.94 0 .67.01 1.3.01 1.49 0 .21-.15.45-.55.38A7.995 7.995 0 0 1 0 8c0-4.42 3.58-8 8-8Z"/></svg>
+              <span data-i18n="addGithubRepo">Add GitHub repository…</span>
+            </button>
+            <div class="add-gh-form" id="addGhForm" hidden>
+              <div class="repo-menu-divider"></div>
+              <input type="text" class="filter-input" id="addGhInput" placeholder="owner/repo or GitHub URL" />
+              <div class="repo-logo-menu-actions">
+                <button type="button" class="repo-btn" id="btnCancelAddGh" data-i18n="cancelBtn">Cancel</button>
+                <button type="button" class="repo-btn primary" id="btnConfirmAddGh" data-i18n="addBtn">Add</button>
+              </div>
+            </div>
+          </div>
         </div>
       </div>
       <div class="repo-grid" id="repoGrid"></div>
@@ -776,7 +993,6 @@ export class WelcomePanel {
             <div class="card-title-group">
               <button class="icon-btn" id="gitFilesToggle" aria-label="Collapse or expand Source Control"><span class="br-chev open" id="gitFilesChev"></span></button>
               <span class="card-title" data-i18n="sourceControl">Source Control</span>
-              <span class="count" id="gitCount">0</span>
             </div>
             <div class="card-actions">
               <button class="icon-btn" id="btnGitCollapseToggle" aria-label="Collapse or expand all Source Control groups"></button>
@@ -784,6 +1000,7 @@ export class WelcomePanel {
             </div>
           </div>
           <section class="card card-panel" id="cardGit">
+            <div class="scm-summary" id="gitSummary" hidden></div>
             <div class="vscode-tree" id="gitStatusContainer"></div>
           </section>
         </div>
@@ -793,7 +1010,6 @@ export class WelcomePanel {
             <div class="card-title-group">
               <button class="icon-btn" id="todoItemsToggle" aria-label="Collapse or expand Todo Tree"><span class="br-chev open" id="todoItemsChev"></span></button>
               <span class="card-title" data-i18n="todoTree">Todo Tree</span>
-              <span class="count" id="todoCount">0</span>
             </div>
             <div class="card-actions">
               <input type="text" class="filter-input" id="todoFilterInput" placeholder="Filter TODOs..." data-i18n-placeholder="filterTodosPlaceholder" aria-label="Filter TODO items" />
@@ -803,6 +1019,7 @@ export class WelcomePanel {
             </div>
           </div>
           <section class="card card-panel" id="cardTodo">
+            <div class="todo-summary" id="todoSummary" hidden></div>
             <div class="vscode-tree" id="todoTreeContainer"></div>
           </section>
         </div>
@@ -810,8 +1027,20 @@ export class WelcomePanel {
     </section>
   </div>
 
+  <div class="confirm-backdrop" id="confirmBackdrop" hidden>
+    <div class="confirm-dialog" role="dialog" aria-modal="true" aria-labelledby="confirmTitle">
+      <div class="confirm-title" id="confirmTitle" data-i18n="removeProjectTitle">Remove project?</div>
+      <div class="confirm-desc" id="confirmDesc"></div>
+      <div class="confirm-actions">
+        <button type="button" class="repo-btn" id="btnConfirmCancel" data-i18n="cancelBtn">Cancel</button>
+        <button type="button" class="repo-btn danger" id="btnConfirmOk" data-i18n="removeBtn">Remove</button>
+      </div>
+    </div>
+  </div>
+
   <div class="tooltip" id="tooltip"></div>
   <script nonce="${nonce}" src="${i18nUri}"></script>
+  <script nonce="${nonce}" src="${symbolsMapUri}"></script>
   <script nonce="${nonce}" src="${scriptUri}"></script>
 </body>
 </html>`;

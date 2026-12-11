@@ -10,6 +10,29 @@ declare const BWP_I18N: {
     createTranslator(locale?: string): (key: string, vars?: Record<string, string | number>) => string;
     applyI18nToDom(rootEl: Document | HTMLElement, t: (key: string, vars?: Record<string, string | number>) => string): void;
 };
+declare const BWP_SYMBOLS: {
+    resolveFile(fileName: string, baseUri: string): string;
+    resolveFolder(folderName: string, baseUri: string): string;
+    setIcon(el: HTMLElement, src: string, fallbackSvg: string): void;
+} | undefined;
+
+const SYMBOLS_BASE = document.body?.dataset?.symbolsBase || '';
+
+function setSymbolFileIcon(el: HTMLElement, fileName: string): void {
+    if (typeof BWP_SYMBOLS !== 'undefined' && SYMBOLS_BASE) {
+        BWP_SYMBOLS.setIcon(el, BWP_SYMBOLS.resolveFile(fileName, SYMBOLS_BASE), ICONS.file);
+    } else {
+        el.innerHTML = ICONS.file;
+    }
+}
+
+function setSymbolFolderIcon(el: HTMLElement, folderName: string): void {
+    if (typeof BWP_SYMBOLS !== 'undefined' && SYMBOLS_BASE) {
+        BWP_SYMBOLS.setIcon(el, BWP_SYMBOLS.resolveFolder(folderName, SYMBOLS_BASE), ICONS.folder);
+    } else {
+        el.innerHTML = ICONS.folder;
+    }
+}
 
 let t = BWP_I18N.createTranslator('en');
 
@@ -33,12 +56,22 @@ interface GitHubProfile {
 
 type CiStatus = 'pass' | 'fail' | 'pending' | 'none';
 
+interface RepoCardPrefs {
+    logoText?: string;
+    logoImage?: string;
+    logoBg?: string;
+    accentPositions?: string[];
+    accentColor?: string;
+    localPath?: string;
+}
+
 interface GitHubRepoItem {
     name: string;
     nameWithOwner: string;
     desc: string;
     lang: string;
     langColor: string;
+    langs?: Array<[string, number, string?]>;
     stars: number;
     issues: number;
     prs: number;
@@ -46,6 +79,10 @@ interface GitHubRepoItem {
     pushed: string;
     weekly: number[];
     current?: boolean;
+    local?: boolean;
+    localPath?: string;
+    branch?: string;
+    localWorkspaces?: Array<{ path: string; branch: string }>;
 }
 
 interface BranchPrInfo {
@@ -109,10 +146,19 @@ interface DashboardViewState {
     gitViewMode?: 'tree' | 'list';
     todoViewMode?: 'tree' | 'list';
     todoGroupByTag?: boolean;
+    reposExpanded?: boolean;
+    prOpen?: boolean;
+    gitFilesOpen?: boolean;
+    todoItemsOpen?: boolean;
+    repoPrefs?: Record<string, RepoCardPrefs>;
+    customRepos?: GitHubRepoItem[];
+    hiddenRepos?: string[];
 }
 
 interface DashboardSettings {
     fontSize: number;
+    language?: 'auto' | 'en' | 'zh-tw' | 'zh-cn';
+    openOnStartup?: 'noWorkspace' | 'always' | 'never';
     panels: {
         githubContributions: boolean;
         githubProjects: boolean;
@@ -207,12 +253,31 @@ let todoAllExpanded = true;
 let todoFilterQuery = '';
 let configuredTodoTags: string[] = ['TODO', 'FIXME', 'NOTE'];
 let hasHydratedHostState = false;
-let reposExpanded = false;
-let prOpen = true;
+let reposExpanded = !!initialLocalState.reposExpanded;
+let prOpen = initialLocalState.prOpen !== false;
+let gitFilesOpen = initialLocalState.gitFilesOpen !== false;
+let todoItemsOpen = initialLocalState.todoItemsOpen !== false;
+let repoPrefs: Record<string, RepoCardPrefs> = initialLocalState.repoPrefs ? { ...initialLocalState.repoPrefs } : {};
+let customRepos: GitHubRepoItem[] = Array.isArray(initialLocalState.customRepos) ? [...initialLocalState.customRepos] : [];
+let hiddenRepos: string[] = Array.isArray(initialLocalState.hiddenRepos) ? [...initialLocalState.hiddenRepos] : [];
+let lastGithubRepos: GitHubRepoItem[] = [];
+let currentWorkspacePath = '';
+let currentWorkspaceBranch = '';
 let currentProfileLogin = 'you';
 
 function persistViewState(): void {
-    const state: DashboardViewState = { gitViewMode, todoViewMode, todoGroupByTag };
+    const state: DashboardViewState = {
+        gitViewMode,
+        todoViewMode,
+        todoGroupByTag,
+        reposExpanded,
+        prOpen,
+        gitFilesOpen,
+        todoItemsOpen,
+        repoPrefs,
+        customRepos,
+        hiddenRepos
+    };
     vscode.setState(state);
     vscode.postMessage({ command: 'saveViewState', state });
 }
@@ -354,7 +419,7 @@ function renderContributions(
         summaryEl.textContent =
             authStatus === 'error' && authMessage
                 ? `Failed to load GitHub contributions: ${authMessage}`
-                : 'Sign in to GitHub or open a Git repository to view activity';
+                : t('signInToViewActivity');
         return;
     }
 
@@ -473,62 +538,627 @@ function renderStatusStrips(payload: DashboardPayload): void {
     }
 }
 
+const LANG_COLORS: Record<string, string> = {
+    TypeScript: '#3178c6',
+    CSS: '#663399',
+    HTML: '#e34c26',
+    JavaScript: '#f1e05a',
+    Go: '#00ADD8',
+    Shell: '#89e051',
+    Rust: '#dea584',
+    Astro: '#ff5a03',
+    Python: '#3572A5',
+    Vue: '#41b883'
+};
+
+function getLangColor(name: string, idx: number, explicitColor?: string): string {
+    if (explicitColor) return explicitColor;
+    if (LANG_COLORS[name]) return LANG_COLORS[name];
+    const shades = [70, 45, 28, 16];
+    return `color-mix(in srgb, var(--text-primary) ${shades[Math.min(idx, shades.length - 1)]}%, transparent)`;
+}
+
+function getRepoLogoSvg(lang: string): string {
+    const icons: Record<string, string> = {
+        TypeScript: '<svg viewBox="0 0 16 16" fill="currentColor"><path d="M4.72 3.22a.75.75 0 0 1 0 1.06L2.06 6.94l2.66 2.66a.749.749 0 1 1-1.06 1.06L.47 7.47a.75.75 0 0 1 0-1.06l3.19-3.19a.75.75 0 0 1 1.06 0Zm6.56 0a.75.75 0 0 1 1.06 0l3.19 3.19a.75.75 0 0 1 0 1.06l-3.19 3.19a.749.749 0 1 1-1.06-1.06l2.66-2.66-2.66-2.66a.75.75 0 0 1 0-1.06ZM9.5 2.75a.75.75 0 0 1 .56.9l-2.5 9.5a.75.75 0 1 1-1.45-.38l2.5-9.5a.75.75 0 0 1 .89-.52Z"/></svg>',
+        Go: '<svg viewBox="0 0 16 16" fill="currentColor"><path d="M0 4.75C0 3.784.784 3 1.75 3h12.5c.966 0 1.75.784 1.75 1.75v6.5A1.75 1.75 0 0 1 14.25 13H1.75A1.75 1.75 0 0 1 0 11.25v-6.5Zm1.75-.25a.25.25 0 0 0-.25.25v6.5c0 .138.112.25.25.25h12.5a.25.25 0 0 0 .25-.25v-6.5a.25.25 0 0 0-.25-.25H1.75ZM3 6.75A.75.75 0 0 1 3.75 6h3.5a.75.75 0 0 1 0 1.5h-3.5A.75.75 0 0 1 3 6.75Zm0 2.5a.75.75 0 0 1 .75-.75h5.5a.75.75 0 0 1 0 1.5h-5.5A.75.75 0 0 1 3 9.25Z"/></svg>',
+        Shell: '<svg viewBox="0 0 16 16" fill="currentColor"><path d="M0 2.75C0 1.784.784 1 1.75 1h12.5c.966 0 1.75.784 1.75 1.75v10.5A1.75 1.75 0 0 1 14.25 15H1.75A1.75 1.75 0 0 1 0 13.25V2.75Zm1.75-.25a.25.25 0 0 0-.25.25v10.5c0 .138.112.25.25.25h12.5a.25.25 0 0 0 .25-.25V2.75a.25.25 0 0 0-.25-.25H1.75ZM7.25 8a.749.749 0 0 1-.22.53l-2.25 2.25a.749.749 0 1 1-1.06-1.06L5.44 8 3.72 6.28a.749.749 0 1 1 1.06-1.06l2.25 2.25c.141.14.22.331.22.53Zm1.5 1.5h3a.75.75 0 0 1 0 1.5h-3a.75.75 0 0 1 0-1.5Z"/></svg>',
+        Rust: '<svg viewBox="0 0 16 16" fill="currentColor"><path d="M8 0a8 8 0 1 1 0 16A8 8 0 0 1 8 0ZM1.5 8a6.5 6.5 0 1 0 13 0 6.5 6.5 0 0 0-13 0Zm4.879-2.773L4.26 7.345a.25.25 0 0 0 0 .354l2.119 2.118a.749.749 0 1 1-1.06 1.06L3.2 8.758a1.75 1.75 0 0 1 0-2.475l2.118-2.118a.749.749 0 1 1 1.06 1.06Zm3.242 0a.749.749 0 1 1 1.06-1.06l2.119 2.118a1.75 1.75 0 0 1 0 2.475l-2.119 2.119a.749.749 0 1 1-1.06-1.06l2.118-2.119a.25.25 0 0 0 0-.354L9.621 5.227Z"/></svg>',
+        Astro: '<svg viewBox="0 0 16 16" fill="currentColor"><path d="M14.064 0h.186C15.216 0 16 .784 16 1.75v.186a8.752 8.752 0 0 1-2.564 6.186l-.458.459c-.314.314-.641.616-.979.904v3.207c0 .608-.315 1.172-.833 1.49l-2.293 1.41a.75.75 0 0 1-1.142-.639v-2.852l-1.958.979a1.75 1.75 0 0 1-2.018-.327l-.567-.567a1.75 1.75 0 0 1-.327-2.018l.979-1.958H1.25a.75.75 0 0 1-.639-1.142l1.41-2.293A1.75 1.75 0 0 1 3.51 4h3.207c.288-.338.59-.665.904-.979l.459-.458A8.749 8.749 0 0 1 14.064 0Z"/></svg>',
+        Python: '<svg viewBox="0 0 16 16" fill="currentColor"><path d="M7.53 1.282a.5.5 0 0 1 .94 0l.478 1.306a7.492 7.492 0 0 0 4.464 4.464l1.305.478a.5.5 0 0 1 0 .94l-1.305.478a7.492 7.492 0 0 0-4.464 4.464l-.478 1.305a.5.5 0 0 1-.94 0l-.478-1.305a7.492 7.492 0 0 0-4.464-4.464L1.282 8.47a.5.5 0 0 1 0-.94l1.306-.478a7.492 7.492 0 0 0 4.464-4.464Z"/></svg>'
+    };
+    return icons[lang] || '<svg viewBox="0 0 16 16" fill="currentColor"><path d="M1.75 1A1.75 1.75 0 0 0 0 2.75v10.5C0 14.216.784 15 1.75 15h12.5A1.75 1.75 0 0 0 16 13.25v-8.5A1.75 1.75 0 0 0 14.25 3H7.5a.25.25 0 0 1-.2-.1l-.9-1.2C6.07 1.26 5.55 1 5 1H1.75Z"/></svg>';
+}
+
+function closeAllRepoMenus(): void {
+    document.querySelectorAll<HTMLElement>('.repo-path-menu, .repo-style-menu, .add-repo-menu').forEach((m) => {
+        m.hidden = true;
+    });
+    document.querySelectorAll<HTMLElement>('.repo-branch-trigger, .repo-logo, .repo-style-trigger, #btnAddLocalRepo').forEach((b) => {
+        b.setAttribute('aria-expanded', 'false');
+    });
+}
+document.addEventListener('click', closeAllRepoMenus);
+
+let pendingConfirmAction: (() => void) | null = null;
+const confirmBackdrop = document.getElementById('confirmBackdrop') as HTMLElement | null;
+const confirmDescEl = document.getElementById('confirmDesc') as HTMLElement | null;
+function openDeleteConfirm(repoName: string, onConfirm: () => void): void {
+    if (!confirmBackdrop || !confirmDescEl) return;
+    pendingConfirmAction = onConfirm;
+    confirmDescEl.textContent = t('removeProjectDesc', { name: repoName });
+    confirmBackdrop.hidden = false;
+}
+function closeDeleteConfirm(): void {
+    if (confirmBackdrop) confirmBackdrop.hidden = true;
+    pendingConfirmAction = null;
+}
+document.getElementById('btnConfirmCancel')?.addEventListener('click', closeDeleteConfirm);
+confirmBackdrop?.addEventListener('click', (e) => {
+    if (e.target === confirmBackdrop) closeDeleteConfirm();
+});
+document.getElementById('btnConfirmOk')?.addEventListener('click', () => {
+    const fn = pendingConfirmAction;
+    closeDeleteConfirm();
+    if (fn) fn();
+});
+document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && confirmBackdrop && !confirmBackdrop.hidden) closeDeleteConfirm();
+});
+
+(function initAddProjectMenu(): void {
+    const btnAdd = document.getElementById('btnAddLocalRepo');
+    const menu = document.getElementById('addRepoMenu');
+    const ghForm = document.getElementById('addGhForm');
+    const ghInput = document.getElementById('addGhInput') as HTMLInputElement | null;
+    if (!btnAdd || !menu) return;
+
+    const closeMenu = (): void => {
+        menu.hidden = true;
+        if (ghForm) ghForm.hidden = true;
+        btnAdd.setAttribute('aria-expanded', 'false');
+    };
+    btnAdd.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const willOpen = menu.hidden;
+        closeAllRepoMenus();
+        if (willOpen) {
+            if (ghForm) ghForm.hidden = true;
+            menu.hidden = false;
+            btnAdd.setAttribute('aria-expanded', 'true');
+        }
+    });
+    menu.addEventListener('click', (e) => e.stopPropagation());
+
+    document.getElementById('btnAddLocalOpt')?.addEventListener('click', () => {
+        closeMenu();
+        vscode.postMessage({ command: 'addLocalProject' });
+    });
+    document.getElementById('btnAddGithubOpt')?.addEventListener('click', () => {
+        if (ghForm) {
+            ghForm.hidden = false;
+            ghInput?.focus();
+        }
+    });
+    document.getElementById('btnCancelAddGh')?.addEventListener('click', closeMenu);
+    const submitGh = (): void => {
+        const slug = (ghInput?.value || '').trim();
+        if (!slug) return;
+        if (ghInput) ghInput.value = '';
+        closeMenu();
+        vscode.postMessage({ command: 'addGithubProject', slug });
+    };
+    document.getElementById('btnConfirmAddGh')?.addEventListener('click', submitGh);
+    ghInput?.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') submitGh();
+    });
+})();
+
+function applyCardAccent(card: HTMLElement, prefs: RepoCardPrefs, styleBtn?: HTMLElement): void {
+    const pos = Array.isArray(prefs.accentPositions) ? prefs.accentPositions : [];
+    const color = prefs.accentColor || '#3794ff';
+    const active = pos.length > 0;
+
+    const shadows: string[] = [];
+    if (pos.includes('all')) {
+        card.style.borderColor = color;
+        shadows.push(`inset 0 0 0 1px ${color}`);
+    } else {
+        card.style.borderColor = '';
+        if (pos.includes('top')) shadows.push(`inset 0 3px 0 ${color}`);
+        if (pos.includes('right')) shadows.push(`inset -3px 0 0 ${color}`);
+        if (pos.includes('bottom')) shadows.push(`inset 0 -3px 0 ${color}`);
+        if (pos.includes('left')) shadows.push(`inset 3px 0 0 ${color}`);
+    }
+    card.style.boxShadow = shadows.join(', ');
+
+    const cornerMap: Record<string, [string, string]> = {
+        tl: [`linear-gradient(135deg, ${color} 50%, transparent 50%)`, '0 0'],
+        tr: [`linear-gradient(225deg, ${color} 50%, transparent 50%)`, '100% 0'],
+        bl: [`linear-gradient(45deg, ${color} 50%, transparent 50%)`, '0 100%'],
+        br: [`linear-gradient(315deg, ${color} 50%, transparent 50%)`, '100% 100%']
+    };
+    const bgImgs: string[] = [];
+    const bgPos: string[] = [];
+    const bgSizes: string[] = [];
+    Object.keys(cornerMap).forEach((k) => {
+        if (pos.includes(k)) {
+            bgImgs.push(cornerMap[k][0]);
+            bgPos.push(cornerMap[k][1]);
+            bgSizes.push('28px 28px');
+        }
+    });
+    card.style.backgroundImage = bgImgs.join(', ');
+    card.style.backgroundPosition = bgPos.join(', ');
+    card.style.backgroundSize = bgSizes.join(', ');
+    if (styleBtn) styleBtn.classList.toggle('has-accent', active);
+}
+
 function renderRepos(repos: GitHubRepoItem[]): void {
+    lastGithubRepos = repos;
     const grid = document.getElementById('repoGrid') as HTMLDivElement;
     const toggle = document.getElementById('repoToggle') as HTMLButtonElement;
     const countEl = document.getElementById('repoCount') as HTMLSpanElement;
 
+    const hiddenSet = new Set(hiddenRepos);
+    const seen = new Set<string>();
+    const merged: GitHubRepoItem[] = [];
+    [...customRepos, ...repos].forEach((item) => {
+        const key = item.nameWithOwner || item.name;
+        if (hiddenSet.has(key) || hiddenSet.has(item.name) || seen.has(key)) return;
+        seen.add(key);
+        merged.push(item);
+    });
+
     grid.innerHTML = '';
-    countEl.textContent = String(repos.length);
+    countEl.textContent = String(merged.length);
 
     const LIMIT = 3;
-    toggle.hidden = repos.length <= LIMIT;
-    toggle.textContent = reposExpanded ? 'Show fewer' : `Show all ${repos.length} projects`;
+    toggle.hidden = merged.length <= LIMIT;
+    toggle.textContent = reposExpanded ? t('showFewer') : t('showAllProjects', { count: merged.length });
     toggle.onclick = () => {
         reposExpanded = !reposExpanded;
-        renderRepos(repos);
+        persistViewState();
+        renderRepos(lastGithubRepos);
     };
 
-    if (repos.length === 0) {
-        grid.innerHTML = '<div class="stat">Sign in to GitHub to view your recent repositories.</div>';
+    if (merged.length === 0) {
+        grid.innerHTML = `<div class="stat">${t('signInProjectsEmpty')}</div>`;
         return;
     }
 
-    const ciTips: Record<CiStatus, string> = {
-        pass: 'Checks passing',
-        fail: 'Checks failing',
-        pending: 'Checks running',
-        none: 'No CI configured'
-    };
+    const winIcon = '<svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M2 2.5A1.5 1.5 0 0 1 3.5 1h9A1.5 1.5 0 0 1 14 2.5v11a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 2 13.5v-11ZM3.5 2a.5.5 0 0 0-.5.5V5h10V2.5a.5.5 0 0 0-.5-.5h-9ZM3 6v7.5a.5.5 0 0 0 .5.5h9a.5.5 0 0 0 .5-.5V6H3Z"/></svg>';
+    const newWinIcon = '<svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M3.75 2h3.5a.75.75 0 0 1 0 1.5h-3.5a.25.25 0 0 0-.25.25v8.5c0 .138.112.25.25.25h8.5a.25.25 0 0 0 .25-.25v-3.5a.75.75 0 0 1 1.5 0v3.5A1.75 1.75 0 0 1 12.25 14h-8.5A1.75 1.75 0 0 1 2 12.25v-8.5C2 2.784 2.784 2 3.75 2Zm6.854-1h4.146a.25.25 0 0 1 .25.25v4.146a.25.25 0 0 1-.427.177L13.03 4.03 9.28 7.78a.751.751 0 0 1-1.042-.018.751.751 0 0 1-.018-1.042l3.75-3.75-1.543-1.543A.25.25 0 0 1 10.604 1Z"/></svg>';
+    const folderIcon = '<svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M1.75 1A1.75 1.75 0 0 0 0 2.75v10.5C0 14.216.784 15 1.75 15h12.5A1.75 1.75 0 0 0 16 13.25v-8.5A1.75 1.75 0 0 0 14.25 3H7.5a.25.25 0 0 1-.2-.1l-.9-1.2C6.07 1.26 5.55 1 5 1H1.75Z"/></svg>';
+    const gearSvg = '<svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0a8.2 8.2 0 0 1 .701.031C9.444.095 9.99.645 10.162 1.4l.148.647c.08.352.326.64.656.774l.204.084c.33.136.705.098 1-.102l.554-.37a1.75 1.75 0 0 1 2.212.238l.392.392a1.75 1.75 0 0 1 .238 2.212l-.37.554c-.2.295-.238.67-.102 1l.084.204c.134.33.422.576.774.656l.647.148c.755.172 1.305.718 1.369 1.461A8.2 8.2 0 0 1 16 8c0 .236-.01.47-.031.701-.064.743-.614 1.289-1.369 1.461l-.647.148a1.02 1.02 0 0 0-.774.656l-.084.204a1.02 1.02 0 0 0 .102 1l.37.554a1.75 1.75 0 0 1-.238 2.212l-.392.392a1.75 1.75 0 0 1-2.212.238l-.554-.37a1.02 1.02 0 0 0-1 .102l-.204.084a1.02 1.02 0 0 0-.656.774l-.148.647c-.172.755-.718 1.305-1.461 1.369A8.2 8.2 0 0 1 8 16c-.236 0-.47-.01-.701-.031-.743-.064-1.289-.614-1.461-1.369l-.148-.647a1.02 1.02 0 0 0-.656-.774l-.204-.084a1.02 1.02 0 0 0-1 .102l-.554.37a1.75 1.75 0 0 1-2.212-.238l-.392-.392a1.75 1.75 0 0 1-.238-2.212l.37-.554a1.02 1.02 0 0 0 .102-1l-.084-.204a1.02 1.02 0 0 0-.774-.656l-.647-.148C.645 9.99.095 9.444.031 8.701A8.2 8.2 0 0 1 0 8c0-.236.01-.47.031-.701.064-.743.614-1.289 1.369-1.461l.647-.148a1.02 1.02 0 0 0 .774-.656l.084-.204a1.02 1.02 0 0 0-.102-1l-.37-.554a1.75 1.75 0 0 1 .238-2.212l.392-.392a1.75 1.75 0 0 1 2.212-.238l.554.37c.295.2.67.238 1 .102l.204-.084a1.02 1.02 0 0 0 .656-.774l.148-.647C6.01.645 6.556.095 7.299.031A8.2 8.2 0 0 1 8 0ZM8 5.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5Z"/></svg>';
+    const trashSvg = '<svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M11 1.75V3h2.25a.75.75 0 0 1 0 1.5H2.75a.75.75 0 0 1 0-1.5H5V1.75C5 .784 5.784 0 6.75 0h2.5C10.216 0 11 .784 11 1.75ZM4.496 6.675l.66 6.6a.25.25 0 0 0 .249.225h5.19a.25.25 0 0 0 .249-.225l.66-6.6a.75.75 0 0 1 1.492.149l-.66 6.6A1.748 1.748 0 0 1 10.595 15h-5.19a1.75 1.75 0 0 1-1.741-1.575l-.66-6.6a.75.75 0 1 1 1.492-.15ZM6.5 1.75V3h3V1.75a.25.25 0 0 0-.25-.25h-2.5a.25.25 0 0 0-.25.25Z"/></svg>';
 
-    (reposExpanded ? repos : repos.slice(0, LIMIT)).forEach((r) => {
+    const sorted = [...merged].sort((a, b) => {
+        if (!!a.current !== !!b.current) return a.current ? -1 : 1;
+        const aKey = a.nameWithOwner || a.name;
+        const bKey = b.nameWithOwner || b.name;
+        const aLocal = !!(repoPrefs[aKey]?.localPath || a.localPath || a.local || a.current);
+        const bLocal = !!(repoPrefs[bKey]?.localPath || b.localPath || b.local || b.current);
+        if (aLocal !== bLocal) return aLocal ? -1 : 1;
+        return 0;
+    });
+
+    (reposExpanded ? sorted : sorted.slice(0, LIMIT)).forEach((r) => {
+        const repoKey = r.nameWithOwner || r.name;
+        const prefs: RepoCardPrefs = repoPrefs[repoKey] || (repoPrefs[repoKey] = {});
+        const savePrefs = (): void => {
+            repoPrefs[repoKey] = prefs;
+            persistViewState();
+        };
+
         const card = makeEl('div', `repo-card${r.current ? ' current' : ''}`);
-        const top = makeEl('div', 'repo-top');
-        const dot = makeEl('span', `ci ci-${r.ci}`);
-        attachHoverTip(dot, ciTips[r.ci]);
-        top.append(makeEl('span', 'repo-name', r.name), dot);
+        const header = makeEl('div', 'repo-header');
+        const logo = makeEl('button', 'repo-logo') as HTMLButtonElement;
+        logo.type = 'button';
+        attachHoverTip(logo, 'Customize card icon & border');
 
-        const spark = makeEl('div', 'spark');
-        const max = Math.max(...r.weekly, 1);
-        r.weekly.forEach((v) => {
-            const bar = document.createElement('i');
-            bar.style.setProperty('--h', `${(v / max) * 100}%`);
-            spark.appendChild(bar);
+        const renderLogoContent = (): void => {
+            logo.innerHTML = '';
+            logo.style.backgroundColor = prefs.logoBg || '';
+            if (prefs.logoImage) {
+                const img = document.createElement('img');
+                img.src = prefs.logoImage;
+                img.alt = r.name;
+                img.onerror = () => {
+                    logo.innerHTML = getRepoLogoSvg(r.lang);
+                };
+                logo.appendChild(img);
+            } else if (prefs.logoText) {
+                const span = makeEl(
+                    'span',
+                    `repo-logo-text${prefs.logoText.length > 2 ? ' short' : ''}`,
+                    prefs.logoText.slice(0, 3)
+                );
+                logo.appendChild(span);
+            } else {
+                logo.innerHTML = getRepoLogoSvg(r.lang);
+            }
+        };
+        renderLogoContent();
+
+        const headMain = makeEl('div', 'repo-head-main');
+        const top = makeEl('div', 'repo-top');
+        top.appendChild(makeEl('span', 'repo-name', r.name));
+
+        const styleWrap = makeEl('div', 'repo-style-wrap');
+        const styleBtn = makeEl('button', 'repo-style-trigger') as HTMLButtonElement;
+        styleBtn.type = 'button';
+        styleBtn.setAttribute('aria-expanded', 'false');
+        styleBtn.innerHTML = gearSvg;
+        attachHoverTip(styleBtn, 'Customize card icon & border');
+        applyCardAccent(card, prefs, styleBtn);
+
+        const styleMenu = makeEl('div', 'repo-style-menu');
+        styleMenu.hidden = true;
+        styleMenu.onclick = (e) => e.stopPropagation();
+
+        styleMenu.appendChild(makeEl('div', 'repo-menu-title', 'Project icon'));
+        const inputRow = makeEl('div', 'repo-logo-menu-row');
+        const textInput = document.createElement('input');
+        textInput.type = 'text';
+        textInput.className = 'filter-input';
+        textInput.placeholder = 'Emoji or text (e.g. 🚀)';
+        textInput.value = prefs.logoText || '';
+        textInput.maxLength = 4;
+
+        const applyBtn = makeEl('button', 'repo-btn primary', 'Save') as HTMLButtonElement;
+        applyBtn.type = 'button';
+        const applyTextLogo = (): void => {
+            const val = textInput.value.trim();
+            prefs.logoText = val || '';
+            if (val) prefs.logoImage = '';
+            renderLogoContent();
+            savePrefs();
+        };
+        applyBtn.onclick = applyTextLogo;
+        textInput.onkeydown = (e) => {
+            if (e.key === 'Enter') applyTextLogo();
+        };
+        inputRow.append(textInput, applyBtn);
+        styleMenu.appendChild(inputRow);
+
+        const emojiStrip = makeEl('div', 'repo-emoji-strip');
+        ['⚡', '🚀', '📦', '🛠️', '✨', '🔥'].forEach((em) => {
+            const pick = makeEl('button', 'repo-emoji-pick', em) as HTMLButtonElement;
+            pick.type = 'button';
+            pick.onclick = () => {
+                prefs.logoText = em;
+                prefs.logoImage = '';
+                textInput.value = em;
+                renderLogoContent();
+                savePrefs();
+            };
+            emojiStrip.appendChild(pick);
         });
-        attachHoverTip(spark, `Commits per week, last ${r.weekly.length} weeks`);
+        styleMenu.appendChild(emojiStrip);
+
+        const fileInput = document.createElement('input');
+        fileInput.type = 'file';
+        fileInput.accept = 'image/*';
+        fileInput.hidden = true;
+        fileInput.onchange = () => {
+            const file = fileInput.files && fileInput.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = () => {
+                prefs.logoImage = String(reader.result || '');
+                prefs.logoText = '';
+                textInput.value = '';
+                renderLogoContent();
+                savePrefs();
+            };
+            reader.readAsDataURL(file);
+        };
+
+        const actionsRow = makeEl('div', 'repo-logo-menu-actions');
+        const importBtn = makeEl('button', 'repo-btn', 'Upload image…') as HTMLButtonElement;
+        importBtn.type = 'button';
+        importBtn.onclick = () => fileInput.click();
+
+        const logoBgRow = makeEl('div', 'repo-color-row');
+        const syncLogoBgUI = (): void => {
+            logoBgRow.querySelectorAll<HTMLElement>('.repo-swatch').forEach((sw) => {
+                sw.classList.toggle('active', (prefs.logoBg || '').toLowerCase() === (sw.dataset.hex || ''));
+            });
+        };
+
+        const resetBtn = makeEl('button', 'repo-btn', 'Reset icon') as HTMLButtonElement;
+        resetBtn.type = 'button';
+        resetBtn.onclick = () => {
+            prefs.logoText = '';
+            prefs.logoImage = '';
+            prefs.logoBg = '';
+            textInput.value = '';
+            syncLogoBgUI();
+            renderLogoContent();
+            savePrefs();
+        };
+        actionsRow.append(importBtn, resetBtn);
+
+        const logoBgTitle = makeEl('div', 'repo-menu-title', 'Icon background');
+        const logoBgPalette = ['', '#1f6feb', '#238636', '#8957e5', '#9e6a03', '#da3633', '#bf4b8a', '#30363d'];
+        logoBgPalette.forEach((hex) => {
+            const sw = makeEl('button', 'repo-swatch') as HTMLButtonElement;
+            sw.type = 'button';
+            sw.dataset.hex = hex.toLowerCase();
+            if (hex) {
+                sw.style.setProperty('--sw', hex);
+            } else {
+                sw.style.setProperty('--sw', 'var(--bg-primary)');
+                sw.style.borderColor = 'var(--border-color)';
+                sw.title = 'Default';
+            }
+            sw.onclick = () => {
+                prefs.logoBg = hex;
+                renderLogoContent();
+                syncLogoBgUI();
+                savePrefs();
+            };
+            logoBgRow.appendChild(sw);
+        });
+        const customLogoBg = document.createElement('input');
+        customLogoBg.type = 'color';
+        customLogoBg.className = 'repo-color-custom';
+        customLogoBg.value = prefs.logoBg || '#1f6feb';
+        customLogoBg.oninput = () => {
+            prefs.logoBg = customLogoBg.value;
+            renderLogoContent();
+            syncLogoBgUI();
+            savePrefs();
+        };
+        logoBgRow.appendChild(customLogoBg);
+
+        styleMenu.append(actionsRow, logoBgTitle, logoBgRow, fileInput, makeEl('div', 'repo-menu-divider'));
+
+        styleMenu.appendChild(makeEl('div', 'repo-menu-title', 'Edge / Corner (multi-select)'));
+        const posGrid = makeEl('div', 'repo-pos-grid');
+        const positions: Array<[string, string]> = [
+            ['none', 'Off'], ['top', 'Top'], ['right', 'Right'], ['bottom', 'Btm'], ['left', 'Left'],
+            ['all', 'All'], ['tl', '⌜ TL'], ['tr', '⌝ TR'], ['bl', '⌞ BL'], ['br', '⌟ BR']
+        ];
+        const posBtns = new Map<string, HTMLButtonElement>();
+        const colorRow = makeEl('div', 'repo-color-row');
+        const syncStyleMenuUI = (): void => {
+            const cur = Array.isArray(prefs.accentPositions) ? prefs.accentPositions : [];
+            posBtns.forEach((btn, pos) => {
+                btn.classList.toggle('active', pos === 'none' ? cur.length === 0 : cur.includes(pos));
+            });
+            colorRow.querySelectorAll<HTMLElement>('.repo-swatch').forEach((sw) => {
+                sw.classList.toggle('active', (prefs.accentColor || '').toLowerCase() === (sw.dataset.hex || ''));
+            });
+            syncLogoBgUI();
+        };
+
+        positions.forEach(([pos, label]) => {
+            const btn = makeEl('button', 'repo-pos-btn', label) as HTMLButtonElement;
+            btn.type = 'button';
+            btn.onclick = () => {
+                if (!Array.isArray(prefs.accentPositions)) prefs.accentPositions = [];
+                if (pos === 'none') {
+                    prefs.accentPositions = [];
+                } else {
+                    const idx = prefs.accentPositions.indexOf(pos);
+                    if (idx >= 0) prefs.accentPositions.splice(idx, 1);
+                    else prefs.accentPositions.push(pos);
+                    if (!prefs.accentColor) prefs.accentColor = '#3794ff';
+                }
+                applyCardAccent(card, prefs, styleBtn);
+                syncStyleMenuUI();
+                savePrefs();
+            };
+            posBtns.set(pos, btn);
+            posGrid.appendChild(btn);
+        });
+        styleMenu.appendChild(posGrid);
+
+        styleMenu.appendChild(makeEl('div', 'repo-menu-title', 'Color'));
+        const palette = ['#3794ff', '#3fb950', '#a371f7', '#d29922', '#f85149', '#db61a2', '#00add8', '#8b949e'];
+        palette.forEach((hex) => {
+            const sw = makeEl('button', 'repo-swatch') as HTMLButtonElement;
+            sw.type = 'button';
+            sw.dataset.hex = hex.toLowerCase();
+            sw.style.setProperty('--sw', hex);
+            sw.onclick = () => {
+                prefs.accentColor = hex;
+                if (!Array.isArray(prefs.accentPositions) || prefs.accentPositions.length === 0) {
+                    prefs.accentPositions = ['left'];
+                }
+                applyCardAccent(card, prefs, styleBtn);
+                syncStyleMenuUI();
+                savePrefs();
+            };
+            colorRow.appendChild(sw);
+        });
+        const customColor = document.createElement('input');
+        customColor.type = 'color';
+        customColor.className = 'repo-color-custom';
+        customColor.value = prefs.accentColor || '#3794ff';
+        customColor.oninput = () => {
+            prefs.accentColor = customColor.value;
+            if (!Array.isArray(prefs.accentPositions) || prefs.accentPositions.length === 0) {
+                prefs.accentPositions = ['left'];
+            }
+            applyCardAccent(card, prefs, styleBtn);
+            syncStyleMenuUI();
+            savePrefs();
+        };
+        colorRow.appendChild(customColor);
+        styleMenu.appendChild(colorRow);
+
+        const toggleStyleMenu = (e: MouseEvent): void => {
+            e.stopPropagation();
+            const willOpen = styleMenu.hidden;
+            closeAllRepoMenus();
+            if (willOpen) {
+                syncStyleMenuUI();
+                styleMenu.hidden = false;
+                styleBtn.setAttribute('aria-expanded', 'true');
+            }
+        };
+        logo.onclick = toggleStyleMenu;
+        styleBtn.onclick = toggleStyleMenu;
+
+        styleWrap.append(styleBtn, styleMenu);
+
+        const deleteBtn = makeEl('button', 'repo-delete-trigger') as HTMLButtonElement;
+        deleteBtn.type = 'button';
+        deleteBtn.setAttribute('aria-label', `Remove ${r.name}`);
+        deleteBtn.innerHTML = trashSvg;
+        attachHoverTip(deleteBtn, t('removeBtn'));
+        deleteBtn.onclick = (e) => {
+            e.stopPropagation();
+            openDeleteConfirm(r.name, () => {
+                customRepos = customRepos.filter((cr) => (cr.nameWithOwner || cr.name) !== repoKey);
+                if (!hiddenRepos.includes(repoKey)) hiddenRepos.push(repoKey);
+                persistViewState();
+                renderRepos(lastGithubRepos);
+            });
+        };
+
+        top.append(styleWrap, deleteBtn);
+
+        const effectivePath = prefs.localPath || r.localPath || (r.current ? currentWorkspacePath : '');
+        const isLocal = !!effectivePath || !!r.local || !!r.current;
+        const activeWs =
+            isLocal && Array.isArray(r.localWorkspaces) && r.localWorkspaces.length > 0
+                ? r.localWorkspaces.find((ws) => ws.path === effectivePath) || r.localWorkspaces[0]
+                : null;
+        const displayPath = activeWs ? activeWs.path : effectivePath;
+
+        const pathEl = makeEl('div', `repo-path${isLocal ? '' : ' unlinked'}`, isLocal ? displayPath : 'Not linked locally');
+        if (isLocal && displayPath) {
+            attachHoverTip(pathEl, displayPath);
+        }
+        headMain.append(top, pathEl);
+        header.append(logo, headMain);
 
         const meta = makeEl('div', 'repo-meta');
-        meta.append(makeEl('span', '', r.lang), makeEl('span', '', `★ ${r.stars}`));
+        meta.append(makeEl('span', '', `★ ${r.stars}`));
         if (r.issues) meta.appendChild(makeEl('span', '', `${r.issues} issues`));
         if (r.prs) meta.appendChild(makeEl('span', '', `${r.prs} PRs`));
 
         const foot = makeEl('div', 'repo-foot');
-        foot.appendChild(makeEl('span', '', `Pushed ${r.pushed}`));
+        foot.appendChild(makeEl('span', '', t('pushedWhen', { when: r.pushed })));
         if (r.current) {
-            foot.appendChild(makeEl('span', 'repo-badge', 'Current workspace'));
+            foot.appendChild(makeEl('span', 'repo-badge', t('currentWorkspaceBadge')));
         }
 
-        card.append(top, makeEl('div', 'repo-desc', r.desc), spark, meta, foot);
+        const actionBar = makeEl('div', 'repo-action-bar');
+        if (isLocal && displayPath) {
+            const thisWinBtn = makeEl('button', 'repo-btn primary') as HTMLButtonElement;
+            thisWinBtn.type = 'button';
+            thisWinBtn.innerHTML = winIcon;
+            thisWinBtn.appendChild(document.createTextNode('This window'));
+            thisWinBtn.disabled = !!r.current;
+            thisWinBtn.onclick = () => {
+                vscode.postMessage({ command: 'openRepoInWindow', path: displayPath, newWindow: false });
+            };
+
+            const newWinBtn = makeEl('button', 'repo-btn') as HTMLButtonElement;
+            newWinBtn.type = 'button';
+            newWinBtn.innerHTML = newWinIcon;
+            newWinBtn.appendChild(document.createTextNode('New window'));
+            newWinBtn.onclick = () => {
+                vscode.postMessage({ command: 'openRepoInWindow', path: displayPath, newWindow: true });
+            };
+
+            actionBar.append(thisWinBtn, newWinBtn);
+
+            if (r.localWorkspaces && r.localWorkspaces.length > 1 && activeWs) {
+                const wrap = makeEl('div', 'repo-branch-wrap');
+                const branchBtn = makeEl('button', 'repo-branch-trigger') as HTMLButtonElement;
+                branchBtn.type = 'button';
+                branchBtn.setAttribute('aria-expanded', 'false');
+                branchBtn.innerHTML = ICONS.branch;
+                branchBtn.append(
+                    makeEl('span', 'repo-branch-label', activeWs.branch),
+                    makeEl('span', 'repo-path-caret', '▴')
+                );
+
+                const menu = makeEl('div', 'repo-path-menu');
+                menu.hidden = true;
+                menu.onclick = (e) => e.stopPropagation();
+                menu.appendChild(makeEl('div', 'repo-menu-title', 'Local folders'));
+                r.localWorkspaces.forEach((ws) => {
+                    const isActive = ws.path === displayPath;
+                    const opt = makeEl('button', `repo-path-option${isActive ? ' active' : ''}`) as HTMLButtonElement;
+                    opt.type = 'button';
+                    opt.append(
+                        makeEl('span', 'repo-path-check', '✓'),
+                        makeEl('span', 'repo-path-option-path', ws.path),
+                        makeEl('span', 'repo-path-branch', ws.branch)
+                    );
+                    opt.onclick = (e) => {
+                        e.stopPropagation();
+                        prefs.localPath = ws.path;
+                        savePrefs();
+                        menu.hidden = true;
+                        branchBtn.setAttribute('aria-expanded', 'false');
+                        renderRepos(repos);
+                    };
+                    menu.appendChild(opt);
+                });
+
+                branchBtn.onclick = (e) => {
+                    e.stopPropagation();
+                    const willOpen = menu.hidden;
+                    closeAllRepoMenus();
+                    if (willOpen) {
+                        menu.hidden = false;
+                        branchBtn.setAttribute('aria-expanded', 'true');
+                    }
+                };
+                wrap.append(branchBtn, menu);
+                actionBar.appendChild(wrap);
+            } else {
+                const branchName = activeWs ? activeWs.branch : r.branch || (r.current && currentWorkspaceBranch) || 'main';
+                const wrap = makeEl('div', 'repo-branch-wrap');
+                const branchStatic = makeEl('span', 'repo-branch-static');
+                branchStatic.innerHTML = ICONS.branch;
+                branchStatic.appendChild(makeEl('span', 'repo-branch-label', branchName));
+                wrap.appendChild(branchStatic);
+                actionBar.appendChild(wrap);
+            }
+        } else {
+            const linkBtn = makeEl('button', 'repo-btn') as HTMLButtonElement;
+            linkBtn.type = 'button';
+            linkBtn.innerHTML = folderIcon;
+            linkBtn.appendChild(document.createTextNode('Set path…'));
+            linkBtn.onclick = () => {
+                vscode.postMessage({ command: 'pickRepoPath', repoKey });
+            };
+            actionBar.appendChild(linkBtn);
+        }
+
+        const repoLangs = Array.isArray(r.langs) && r.langs.length ? r.langs : [[r.lang || 'Other', 100, r.langColor]];
+        const langLegend = makeEl('div', 'repo-lang-legend');
+        const langBar = makeEl('div', 'repo-lang-bar');
+        repoLangs.forEach(([name, pct, c], idx) => {
+            const color = getLangColor(String(name), idx, c as string | undefined);
+            const seg = document.createElement('i');
+            seg.style.flex = `${pct} 0 0`;
+            seg.style.setProperty('--c', color);
+            langBar.appendChild(seg);
+
+            const item = makeEl('span');
+            const sw = document.createElement('i');
+            sw.style.setProperty('--c', color);
+            item.append(sw, `${name} ${pct}%`);
+            langLegend.appendChild(item);
+        });
+        const langTip = repoLangs.map(([name, pct]) => `${name} ${pct}%`).join(' · ');
+        attachHoverTip(langLegend, langTip);
+        attachHoverTip(langBar, langTip);
+
+        const bottom = makeEl('div', 'repo-bottom');
+        bottom.append(langLegend, langBar, actionBar);
+
+        card.append(header, meta, foot, bottom);
         grid.appendChild(card);
     });
 }
@@ -552,7 +1182,7 @@ function renderWorkspace(ws: WorkspaceOverview | null, _branch: GitBranchInfo | 
             makeEl('div', 'ws-commit-sub', `${ws.commit.hash}  ${ws.commit.when}`)
         );
     } else {
-        commit.append(makeEl('div', 'ws-commit-sub', 'No git commits yet'));
+        commit.append(makeEl('div', 'ws-commit-sub', t('noCommitsYet')));
     }
 
     const facts = document.getElementById('wsFacts') as HTMLDivElement;
@@ -588,7 +1218,7 @@ function renderWorkspace(ws: WorkspaceOverview | null, _branch: GitBranchInfo | 
     const recent = document.getElementById('wsRecent') as HTMLDivElement;
     recent.innerHTML = '';
     if (ws.recent.length === 0) {
-        recent.appendChild(makeEl('div', 'stat', 'No recent files found'));
+        recent.appendChild(makeEl('div', 'stat', t('noRecentFiles')));
         return;
     }
     ws.recent.forEach((r) => {
@@ -596,7 +1226,10 @@ function renderWorkspace(ws: WorkspaceOverview | null, _branch: GitBranchInfo | 
         const row = makeEl('div', 'recent-row');
         const name = slash >= 0 ? r.path.slice(slash + 1) : r.path;
         const dir = slash >= 0 ? r.path.slice(0, slash) : '';
+        const rIcon = makeEl('span', 'recent-icon');
+        setSymbolFileIcon(rIcon, name);
         row.append(
+            rIcon,
             makeEl('span', 'recent-name', name),
             makeEl('span', 'recent-dir', dir),
             makeEl('span', 'recent-when', r.when)
@@ -617,7 +1250,7 @@ function renderRecentWorkspaces(items: RecentWorkspaceItem[]): void {
     count.textContent = String(items.length);
 
     if (items.length === 0) {
-        list.appendChild(makeEl('div', 'stat', 'No recent workspaces found. Click Open Folder to get started.'));
+        list.appendChild(makeEl('div', 'stat', t('noRecentWorkspaces')));
         return;
     }
 
@@ -648,11 +1281,12 @@ function renderBranches(branches: BranchItem[]): void {
     chev.classList.toggle('open', prOpen);
     toggle.onclick = () => {
         prOpen = !prOpen;
+        persistViewState();
         renderBranches(branches);
     };
 
     if (branches.length === 0) {
-        list.innerHTML = '<div class="stat" style="padding: 12px 14px;">No local branches or open pull requests found.</div>';
+        list.innerHTML = `<div class="stat" style="padding: 12px 14px;">${t('noBranchesOrPrs')}</div>`;
         return;
     }
 
@@ -709,7 +1343,28 @@ function renderBranches(branches: BranchItem[]): void {
 
 function renderGitStatus(files: GitFileItem[]): void {
     currentGitFiles = files || [];
-    (document.getElementById('gitCount') as HTMLSpanElement).textContent = String(currentGitFiles.length);
+    const summaryEl = document.getElementById('gitSummary') as HTMLDivElement | null;
+    if (summaryEl) {
+        summaryEl.innerHTML = '';
+        if (currentGitFiles.length > 0) {
+            let totalAdd = 0;
+            let totalDel = 0;
+            currentGitFiles.forEach((f) => {
+                totalAdd += f.additions || 0;
+                totalDel += f.deletions || 0;
+            });
+            summaryEl.hidden = false;
+            summaryEl.appendChild(makeEl('span', '', t('changedFilesSub', { count: currentGitFiles.length })));
+            if (totalAdd > 0 || totalDel > 0) {
+                const stats = makeEl('span', 'diff-stats');
+                if (totalAdd > 0) stats.appendChild(makeEl('span', 'diff-add', `+${totalAdd}`));
+                if (totalDel > 0) stats.appendChild(makeEl('span', 'diff-del', `-${totalDel}`));
+                summaryEl.appendChild(stats);
+            }
+        } else {
+            summaryEl.hidden = true;
+        }
+    }
     const container = document.getElementById('gitStatusContainer') as HTMLDivElement;
     container.innerHTML = '';
 
@@ -775,7 +1430,7 @@ function renderGitTreeNode(node: TreeNode<GitFileItem>, container: HTMLElement, 
         twistie.innerHTML = expanded ? ICONS.chevronDown : ICONS.chevronRight;
 
         const icon = makeEl('span', 'node-icon');
-        icon.innerHTML = ICONS.folder;
+        setSymbolFolderIcon(icon, dirNode.name || '');
 
         const label = makeEl('span', 'node-label', dirNode.name || '');
 
@@ -805,7 +1460,7 @@ function createGitFileRow(file: GitFileItem, fileName: string, dirPath: string, 
     row.style.paddingLeft = `${depth * TREE_INDENT + (gitViewMode === 'list' ? 6 : 16)}px`;
 
     const icon = makeEl('span', 'node-icon');
-    icon.innerHTML = ICONS.file;
+    setSymbolFileIcon(icon, fileName);
 
     const label = makeEl('span', `node-label${file.status === 'D' ? ' file-deleted' : ''}`, fileName);
     row.append(icon, label);
@@ -854,10 +1509,6 @@ function createGitFileRow(file: GitFileItem, fileName: string, dirPath: string, 
 
 function renderTodoTree(todos: TodoItem[]): void {
     currentTodos = todos || [];
-    (document.getElementById('todoCount') as HTMLSpanElement).textContent = String(currentTodos.length);
-    const container = document.getElementById('todoTreeContainer') as HTMLDivElement;
-    container.innerHTML = '';
-
     const q = todoFilterQuery.trim().toLowerCase();
     const filtered = q
         ? currentTodos.filter(
@@ -868,9 +1519,44 @@ function renderTodoTree(todos: TodoItem[]): void {
           )
         : currentTodos;
 
+    const todoSummaryEl = document.getElementById('todoSummary') as HTMLDivElement | null;
+    const configuredOrder = configuredTodoTags.map((tag) => tag.toUpperCase());
+    if (todoSummaryEl) {
+        todoSummaryEl.innerHTML = '';
+        if (filtered.length > 0) {
+            const counts: Record<string, number> = {};
+            filtered.forEach((item) => {
+                const key = item.tag.toUpperCase();
+                counts[key] = (counts[key] || 0) + 1;
+            });
+            const orderedTags = Object.keys(counts).sort((a, b) => {
+                const ia = configuredOrder.indexOf(a);
+                const ib = configuredOrder.indexOf(b);
+                if (ia !== -1 && ib !== -1) return ia - ib;
+                if (ia !== -1) return -1;
+                if (ib !== -1) return 1;
+                return a.localeCompare(b);
+            });
+            orderedTags.forEach((tag) => {
+                const chip = makeEl('span', 'todo-summary-chip');
+                chip.append(
+                    makeEl('span', `todo-tag-text ${getTodoTagColorClass(tag)}`, tag),
+                    makeEl('span', '', String(counts[tag]))
+                );
+                todoSummaryEl.appendChild(chip);
+            });
+            todoSummaryEl.hidden = false;
+        } else {
+            todoSummaryEl.hidden = true;
+        }
+    }
+
+    const container = document.getElementById('todoTreeContainer') as HTMLDivElement;
+    container.innerHTML = '';
+
     if (filtered.length === 0) {
         container.innerHTML = `<div style="color: var(--text-secondary); padding: 4px 8px;">${
-            q ? 'No TODO comments match this filter.' : 'No TODO comments found.'
+            q ? t('noTodosMatch') : t('noTodosFound')
         }</div>`;
         return;
     }
@@ -887,7 +1573,6 @@ function renderTodoTree(todos: TodoItem[]): void {
         tagMap[key].push(t);
     });
 
-    const configuredOrder = configuredTodoTags.map((t) => t.toUpperCase());
     const sortedTags = Object.keys(tagMap).sort((a, b) => {
         const ia = configuredOrder.indexOf(a);
         const ib = configuredOrder.indexOf(b);
@@ -905,13 +1590,10 @@ function renderTodoTree(todos: TodoItem[]): void {
         const twistie = makeEl('span', 'twistie');
         twistie.innerHTML = expanded ? ICONS.chevronDown : ICONS.chevronRight;
 
-        const tagIcon = makeEl('span', 'node-icon');
-        tagIcon.innerHTML = getTodoTagIcon(tag);
-
         const titleSpan = makeEl('span', getTodoTagColorClass(tag), tag);
         const countSpan = makeEl('span', 'scm-group-count', `${groupItems.length}`);
 
-        groupRow.append(twistie, tagIcon, titleSpan, countSpan);
+        groupRow.append(twistie, titleSpan, countSpan);
         container.appendChild(groupRow);
 
         const groupContent = document.createElement('div');
@@ -963,7 +1645,7 @@ function renderTodoFileGroup(
     twistie.innerHTML = expanded ? ICONS.chevronDown : ICONS.chevronRight;
 
     const icon = makeEl('span', 'node-icon');
-    icon.innerHTML = ICONS.file;
+    setSymbolFileIcon(icon, fileName);
 
     const label = makeEl('span', 'node-label', fileName);
     fileRow.append(twistie, icon, label);
@@ -986,13 +1668,10 @@ function renderTodoFileGroup(
         const todoRow = makeEl('div', 'tree-row');
         todoRow.style.paddingLeft = `${(depth + 1) * TREE_INDENT + 12}px`;
 
-        const tagIcon = makeEl('span', 'node-icon');
-        tagIcon.innerHTML = getTodoTagIcon(todo.tag);
-
         const tagText = makeEl('span', `todo-tag-text ${getTodoTagColorClass(todo.tag)}`, todo.tag);
         const desc = makeEl('span', 'todo-desc', todo.text);
 
-        todoRow.append(tagIcon, tagText, desc);
+        todoRow.append(tagText, desc);
         attachHoverTip(todoRow, `${fileObj.path}:${todo.line} — ${todo.tag}: ${todo.text}`);
 
         todoRow.addEventListener('click', () => {
@@ -1017,7 +1696,7 @@ function renderTodoTreeNode(
         twistie.innerHTML = expanded ? ICONS.chevronDown : ICONS.chevronRight;
 
         const icon = makeEl('span', 'node-icon');
-        icon.innerHTML = ICONS.folder;
+        setSymbolFolderIcon(icon, dirNode.name || '');
 
         const label = makeEl('span', 'node-label', dirNode.name || '');
 
@@ -1043,22 +1722,27 @@ function renderTodoTreeNode(
 }
 
 // --- Controls ---
-let gitFilesOpen = true;
-let todoItemsOpen = true;
 const cardGitToggleEl = document.getElementById('cardGit') as HTMLElement;
 const gitFilesChevEl = document.getElementById('gitFilesChev') as HTMLElement;
-document.getElementById('gitFilesToggle')?.addEventListener('click', () => {
-    gitFilesOpen = !gitFilesOpen;
-    cardGitToggleEl.hidden = !gitFilesOpen;
-    gitFilesChevEl.classList.toggle('open', gitFilesOpen);
-});
 const cardTodoToggleEl = document.getElementById('cardTodo') as HTMLElement;
 const todoItemsChevEl = document.getElementById('todoItemsChev') as HTMLElement;
-document.getElementById('todoItemsToggle')?.addEventListener('click', () => {
-    todoItemsOpen = !todoItemsOpen;
+function syncPanelCollapseUI(): void {
+    cardGitToggleEl.hidden = !gitFilesOpen;
+    gitFilesChevEl.classList.toggle('open', gitFilesOpen);
     cardTodoToggleEl.hidden = !todoItemsOpen;
     todoItemsChevEl.classList.toggle('open', todoItemsOpen);
+}
+document.getElementById('gitFilesToggle')?.addEventListener('click', () => {
+    gitFilesOpen = !gitFilesOpen;
+    syncPanelCollapseUI();
+    persistViewState();
 });
+document.getElementById('todoItemsToggle')?.addEventListener('click', () => {
+    todoItemsOpen = !todoItemsOpen;
+    syncPanelCollapseUI();
+    persistViewState();
+});
+syncPanelCollapseUI();
 
 const btnGitViewToggle = document.getElementById('btnGitViewToggle') as HTMLButtonElement;
 const btnGitCollapseToggle = document.getElementById('btnGitCollapseToggle') as HTMLButtonElement;
@@ -1134,9 +1818,108 @@ document.getElementById('btnOpenFolder')?.addEventListener('click', () => {
     vscode.postMessage({ command: 'openFolder' });
 });
 
+let currentFontSize = 13;
+
+function syncSettingsMenu(settings?: DashboardSettings): void {
+    if (!settings) return;
+    currentFontSize = settings.fontSize;
+    const fontSizeVal = document.getElementById('fontSizeVal');
+    if (fontSizeVal) fontSizeVal.textContent = `${settings.fontSize}px`;
+
+    const lang = settings.language || 'auto';
+    document.querySelectorAll<HTMLElement>('#langSeg [data-lang]').forEach((btn) => {
+        btn.classList.toggle('active', btn.dataset.lang === lang);
+    });
+
+    const startup = settings.openOnStartup || 'noWorkspace';
+    document.querySelectorAll<HTMLElement>('#startupSeg [data-startup]').forEach((btn) => {
+        btn.classList.toggle('active', btn.dataset.startup === startup);
+    });
+
+    const panelMap: Record<string, boolean> = {
+        githubContributions: settings.panels.githubContributions,
+        githubProjects: settings.panels.githubProjects,
+        branchesAndPrs: settings.panels.branchesAndPrs,
+        sourceControl: settings.panels.sourceControl,
+        todoTree: settings.panels.todoTree
+    };
+    document.querySelectorAll<HTMLElement>('#settingsMenu [data-panel-toggle]').forEach((btn) => {
+        const key = btn.dataset.panelToggle || '';
+        if (key in panelMap) btn.classList.toggle('active', panelMap[key]);
+    });
+}
+
+(function initSettingsPopover(): void {
+    const btnSettings = document.getElementById('btnSettings');
+    const settingsMenu = document.getElementById('settingsMenu');
+    if (!btnSettings || !settingsMenu) return;
+
+    const closeSettings = (): void => {
+        settingsMenu.hidden = true;
+        btnSettings.setAttribute('aria-expanded', 'false');
+    };
+    btnSettings.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const willOpen = settingsMenu.hidden;
+        settingsMenu.hidden = !willOpen;
+        btnSettings.setAttribute('aria-expanded', String(willOpen));
+    });
+    settingsMenu.addEventListener('click', (e) => e.stopPropagation());
+    document.addEventListener('click', closeSettings);
+    document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') closeSettings();
+    });
+
+    document.querySelectorAll<HTMLElement>('#langSeg [data-lang]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+            const lang = btn.dataset.lang || 'auto';
+            document.querySelectorAll<HTMLElement>('#langSeg [data-lang]').forEach((b) => {
+                b.classList.toggle('active', b === btn);
+            });
+            vscode.postMessage({ command: 'updateSetting', key: 'language', value: lang });
+        });
+    });
+
+    const updateFontSize = (next: number): void => {
+        currentFontSize = Math.min(24, Math.max(10, next));
+        document.documentElement.style.setProperty('--dashboard-font-size', `${currentFontSize}px`);
+        const fontSizeVal = document.getElementById('fontSizeVal');
+        if (fontSizeVal) fontSizeVal.textContent = `${currentFontSize}px`;
+        vscode.postMessage({ command: 'updateSetting', key: 'fontSize', value: currentFontSize });
+    };
+    document.getElementById('btnFontDec')?.addEventListener('click', () => updateFontSize(currentFontSize - 1));
+    document.getElementById('btnFontInc')?.addEventListener('click', () => updateFontSize(currentFontSize + 1));
+
+    document.querySelectorAll<HTMLElement>('#startupSeg [data-startup]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+            const val = btn.dataset.startup || 'noWorkspace';
+            document.querySelectorAll<HTMLElement>('#startupSeg [data-startup]').forEach((b) => {
+                b.classList.toggle('active', b === btn);
+            });
+            vscode.postMessage({ command: 'updateSetting', key: 'openOnStartup', value: val });
+        });
+    });
+
+    settingsMenu.querySelectorAll<HTMLElement>('[data-panel-toggle]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+            const key = btn.dataset.panelToggle;
+            if (!key) return;
+            const next = !btn.classList.contains('active');
+            btn.classList.toggle('active', next);
+            vscode.postMessage({ command: 'updateSetting', key: `panels.${key}`, value: next });
+        });
+    });
+
+    document.getElementById('btnOpenVscodeSettings')?.addEventListener('click', () => {
+        closeSettings();
+        vscode.postMessage({ command: 'openVscodeSettings' });
+    });
+})();
+
 function applySettings(settings?: DashboardSettings): void {
     if (!settings) return;
     document.documentElement.style.setProperty('--dashboard-font-size', `${settings.fontSize}px`);
+    syncSettingsMenu(settings);
     if (Array.isArray(settings.todoTags) && settings.todoTags.length > 0) {
         configuredTodoTags = settings.todoTags;
     }
@@ -1166,8 +1949,18 @@ window.addEventListener('message', (event: MessageEvent) => {
         if (payload.viewState.gitViewMode) gitViewMode = payload.viewState.gitViewMode;
         if (payload.viewState.todoViewMode) todoViewMode = payload.viewState.todoViewMode;
         if (typeof payload.viewState.todoGroupByTag === 'boolean') todoGroupByTag = payload.viewState.todoGroupByTag;
+        if (typeof payload.viewState.reposExpanded === 'boolean') reposExpanded = payload.viewState.reposExpanded;
+        if (typeof payload.viewState.prOpen === 'boolean') prOpen = payload.viewState.prOpen;
+        if (typeof payload.viewState.gitFilesOpen === 'boolean') gitFilesOpen = payload.viewState.gitFilesOpen;
+        if (typeof payload.viewState.todoItemsOpen === 'boolean') todoItemsOpen = payload.viewState.todoItemsOpen;
         syncButtons();
+        syncPanelCollapseUI();
     }
+    if (payload.viewState?.repoPrefs) repoPrefs = { ...payload.viewState.repoPrefs };
+    if (Array.isArray(payload.viewState?.customRepos)) customRepos = [...payload.viewState.customRepos];
+    if (Array.isArray(payload.viewState?.hiddenRepos)) hiddenRepos = [...payload.viewState.hiddenRepos];
+    currentWorkspacePath = payload.workspaceOverview?.path || '';
+    currentWorkspaceBranch = payload.gitBranch?.name || '';
 
     applySettings(payload.settings);
     renderPageHead(payload.githubProfile, payload.githubAuthStatus);

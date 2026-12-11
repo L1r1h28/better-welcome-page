@@ -18,12 +18,22 @@ export interface GitHubProfile {
 
 export type CiStatus = 'pass' | 'fail' | 'pending' | 'none';
 
+export interface RepoCardPrefs {
+    logoText?: string;
+    logoImage?: string;
+    logoBg?: string;
+    accentPositions?: string[];
+    accentColor?: string;
+    localPath?: string;
+}
+
 export interface GitHubRepoItem {
     name: string;
     nameWithOwner: string;
     desc: string;
     lang: string;
     langColor: string;
+    langs?: Array<[string, number, string?]>;
     stars: number;
     issues: number;
     prs: number;
@@ -31,6 +41,10 @@ export interface GitHubRepoItem {
     pushed: string;
     weekly: number[];
     current?: boolean;
+    local?: boolean;
+    localPath?: string;
+    branch?: string;
+    localWorkspaces?: Array<{ path: string; branch: string }>;
 }
 
 export interface BranchPrInfo {
@@ -99,6 +113,8 @@ export interface GitBranchInfo {
 
 export interface DashboardSettings {
     fontSize: number;
+    language?: 'auto' | 'en' | 'zh-tw' | 'zh-cn';
+    openOnStartup?: 'noWorkspace' | 'always' | 'never';
     panels: {
         githubContributions: boolean;
         githubProjects: boolean;
@@ -113,6 +129,13 @@ export interface DashboardViewState {
     gitViewMode?: 'tree' | 'list';
     todoViewMode?: 'tree' | 'list';
     todoGroupByTag?: boolean;
+    reposExpanded?: boolean;
+    prOpen?: boolean;
+    gitFilesOpen?: boolean;
+    todoItemsOpen?: boolean;
+    repoPrefs?: Record<string, RepoCardPrefs>;
+    customRepos?: GitHubRepoItem[];
+    hiddenRepos?: string[];
 }
 
 export interface DashboardPayload {
