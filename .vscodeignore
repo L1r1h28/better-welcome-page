@@ -8,3 +8,4 @@ tsconfig.webview.json
 **/*.map
 **/*.ts
 images/icon.svg
+.agents/**

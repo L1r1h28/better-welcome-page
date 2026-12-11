@@ -23,12 +23,12 @@ ext install L1r1h28.better-welcome-page
 ### Highlights
 
 - **GitHub at a glance**: streak, review requests, open PRs and a 52-week contribution heatmap.
-- **Your projects**: recently pushed repos with language, stars, activity sparkline and CI status.
+- **Your projects**: recently pushed or custom repos with language breakdown, stars, and quick window launch.
 - **Local workspace status**: branch ahead/behind, unpushed commits, changed files and recently modified files.
 - **Branches and PRs**: local branches matched with open PRs, sync state, CI status and PRs awaiting your review.
 - **Source Control and Todo Tree**: staged and unstaged changes with diff stats, plus `TODO` / `FIXME` / `NOTE` comments you can filter and jump to.
 - **Works offline**: GitHub sign-in is optional, and local features keep working without it.
-- **Languages**: English, 繁體中文, 简体中文.
+- **Quick settings & languages**: switch English, 繁體中文, 简体中文 and dashboard settings from the header.
 
 Details of each panel are below.
 
@@ -40,8 +40,9 @@ Details of each panel are below.
   - When not signed in, builds a local contribution heatmap from your local Git commit history (`Local only`) and offers a **Connect GitHub** button.
 
 - **GitHub Projects**:
-  - Lists your recently pushed repositories (up to 15) with language, star count, activity sparkline, and CI status.
-  - Automatically pins the current workspace repository first with a **Current workspace** badge, showing 3 by default with a **Show all** toggle.
+  - Lists your recently pushed repositories (up to 15) with multi-language breakdown bars, star count, and branch status.
+  - Link local folders to open projects directly in **This window** or **New window**, add custom local folders or GitHub repositories (`+`), and customize card logos, accent colors, or remove cards.
+  - Automatically pins the current workspace repository first, showing 3 by default with a **Show all** toggle.
 
 - **Local Workspace**:
   - Displays a top status strip for the current branch (`ahead / behind`), unpushed commits across branches, and changed/staged file counts.
@@ -67,8 +68,9 @@ Details of each panel are below.
   - **Collapse / Expand All**: Collapse or expand all groups at once.
   - **Click Action**: Click any item to jump directly to the corresponding file and line.
 
-- **Multi-Language Support (i18n)**:
+- **Multi-Language Support & Quick Settings**:
   - Supports **English**, **Traditional Chinese (`繁體中文`)**, and **Simplified Chinese (`简体中文`)**, automatically following VS Code's display language or a manual override via `betterWelcome.language`.
+  - Click the gear icon in the header to adjust **Language**, **Font size**, **Open on startup**, and **Panels** visibility directly from the dashboard.
 
 ## Configuration
 

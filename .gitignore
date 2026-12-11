@@ -2,3 +2,4 @@ out/
 node_modules/
 media/dashboard.js
 *.vsix
+.agents/
